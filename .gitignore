@@ -9,3 +9,8 @@ coverage
 *.tsbuildinfo
 *.log
 .DS_Store
+
+# Local SQLite databases. Created and migrated on API startup; the data/ folders are kept via .gitkeep.
+*.db
+*.db-shm
+*.db-wal

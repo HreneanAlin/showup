@@ -5,6 +5,9 @@ import type { NextConfig } from 'next';
 const apiOrigin = process.env.API_ORIGIN ?? 'http://localhost:3001';
 
 const nextConfig: NextConfig = {
+  // Don't let `next dev` write apps/web/AGENTS.md: Claude Code reads CLAUDE.md files, and
+  // repo-wide agent guidance lives in the root CLAUDE.md / AGENTS.md.
+  agentRules: false,
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${apiOrigin}/api/:path*` }];
   },

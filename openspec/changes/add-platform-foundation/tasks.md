@@ -9,15 +9,15 @@
 
 ## 2. Persistence baseline
 
-- [ ] 2.1 Implement the database factory and Drizzle migration configuration for a server-only SQLite file and verify migrations apply to a fresh temporary database.
+- [x] 2.1 Implement the database factory and Drizzle migration configuration for a server-only SQLite file and verify migrations apply to a fresh temporary database.
 - [ ] 2.2 Create the initial schema/migration bookkeeping and verify the migration status reports no pending migration after application.
 - [ ] 2.3 Document local database setup and reset commands and verify each documented command runs in a clean checkout.
 
 ## 3. API and test conventions
 
-- [ ] 3.1 Add typed input validation and standard `/api/v1` JSON error mapping in the Fastify app; verify invalid greeting input/error fixtures return the documented envelope.
-- [ ] 3.2 Add Vitest integration-test configuration with isolated temporary SQLite setup and verify `pnpm --filter @repo/api test` passes.
-- [ ] 3.3 Add route tests for health and greeting using Fastify injection and verify tests do not require a listening server.
+- [x] 3.1 Add typed input validation and standard `/api/v1` JSON error mapping in the Fastify app; verify invalid greeting input/error fixtures return the documented envelope.
+- [x] 3.2 Add Vitest integration-test configuration with isolated temporary SQLite setup and verify `pnpm --filter @repo/api test` passes.
+- [x] 3.3 Add route tests for health and greeting using Fastify injection and verify tests do not require a listening server.
 
 ## 4. Integration verification
 

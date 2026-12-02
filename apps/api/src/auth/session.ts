@@ -1,14 +1,32 @@
 import { compare, hash } from 'bcrypt';
-import { createHash } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import { and, eq, gt } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { DatabaseClient } from '@repo/database';
-import { adminSessions } from '@repo/database/schema';
+import { administrators, adminSessions } from '@repo/database/schema';
 
 import { sendApiError } from '../errors.js';
 
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const SESSION_COOKIE = 'admin_session';
+
+export interface AuthenticatedAdmin {
+  id: string;
+  email: string;
+}
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Set by the `requireAdmin` preHandler; `null` on routes that don't use it. */
+    admin: AuthenticatedAdmin | null;
+  }
+}
+
+/** An opaque, unguessable session id. Only its SHA-256 hash is stored. */
+export function createSessionToken() {
+  return randomBytes(32).toString('base64url');
+}
 
 export function hashToken(token: string) {
   return createHash('sha256').update(token).digest('hex');
@@ -22,22 +40,20 @@ export async function verifyPassword(password: string, passwordHash: string) {
   return compare(password, passwordHash);
 }
 
-export function readBearerToken(request: FastifyRequest): string | null {
-  const auth = request.headers.authorization;
-  if (!auth || !auth.startsWith('Bearer ')) return null;
-  return auth.slice(7);
+export function readSessionToken(request: FastifyRequest): string | null {
+  return request.cookies[SESSION_COOKIE] || null;
 }
 
 /**
- * Returns a guard that resolves to `true` for a valid, unexpired admin session.
- * On failure it has already sent a 401 reply, so the route must return immediately.
+ * Returns a `preHandler` that loads the administrator for the request's session cookie
+ * into `request.admin`, or replies 401 when the cookie is missing, unknown or expired.
  */
 export function createRequireAdmin(db: DatabaseClient) {
   return async function requireAdmin(
     request: FastifyRequest,
     reply: FastifyReply,
   ) {
-    const token = readBearerToken(request);
+    const token = readSessionToken(request);
     if (!token) {
       return sendApiError(
         reply,
@@ -46,19 +62,23 @@ export function createRequireAdmin(db: DatabaseClient) {
         'Authentication required.',
       );
     }
-    const now = new Date();
-    const session = await db
-      .select()
+
+    const [row] = await db
+      .select({ id: administrators.id, email: administrators.email })
       .from(adminSessions)
+      .innerJoin(
+        administrators,
+        eq(adminSessions.administratorId, administrators.id),
+      )
       .where(
         and(
           eq(adminSessions.tokenHash, hashToken(token)),
-          gt(adminSessions.expiresAt, now),
+          gt(adminSessions.expiresAt, new Date()),
         ),
       )
       .limit(1);
 
-    if (session.length === 0) {
+    if (!row) {
       return sendApiError(
         reply,
         401,
@@ -66,6 +86,7 @@ export function createRequireAdmin(db: DatabaseClient) {
         'Invalid or expired session.',
       );
     }
-    return true;
+
+    request.admin = row;
   };
 }

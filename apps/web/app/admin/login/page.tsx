@@ -1,24 +1,21 @@
+'use client';
 
-'use client'
-
-import { useState } from 'react';
-
-
-
-
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+import { useRouter } from 'next/navigation';
+import { useState, type CSSProperties, type FormEvent } from 'react';
 
 export default function AdminLogin() {
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [token, setToken] = useState<string | null>(null);
 
-  async function handleLogin(event: React.FormEvent) {
+  async function handleLogin(event: FormEvent) {
     event.preventDefault();
     setError('');
-    const response = await fetch(`${apiUrl}/api/v1/admin/login`, {
+    // The API answers with an httpOnly session cookie; the page never sees the token.
+    const response = await fetch('/api/v1/admin/login', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
@@ -26,55 +23,52 @@ export default function AdminLogin() {
       setError('Invalid email or password.');
       return;
     }
-    const data = await response.json();
-    setToken(data.token);
+    router.replace('/admin/communities');
   }
 
   return (
     <main style={styles.container}>
       <h1 style={styles.heading}>Administrator Login</h1>
-      {token ? (
-        <div style={styles.success}>
-          <p>Login successful. Token received.</p>
-          <pre style={styles.token}>{token}</pre>
-          <p>
-            Use this token in the <code>Authorization: Bearer &lt;token&gt;</code> header for admin API calls.
-          </p>
-        </div>
-      ) : (
-        <>
-          {error && <p style={styles.error}>{error}</p>}
-          <form onSubmit={handleLogin} style={styles.form}>
-            <label style={styles.label}>Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              style={styles.input}
-            />
-            <label style={styles.label}>Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              style={styles.input}
-            />
-            <button type="submit" style={styles.button}>
-              Sign in
-            </button>
-          </form>
-          <p style={styles.hint}>
-            Demo credentials: admin@example.com / admin-secret-1234
-          </p>
-        </>
-      )}
+      {error && <p style={styles.error}>{error}</p>}
+      <form onSubmit={handleLogin} style={styles.form}>
+        <label style={styles.label} htmlFor="admin-email">
+          Email
+        </label>
+        <input
+          id="admin-email"
+          name="email"
+          type="email"
+          autoComplete="username"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+          style={styles.input}
+        />
+        <label style={styles.label} htmlFor="admin-password">
+          Password
+        </label>
+        <input
+          id="admin-password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+          style={styles.input}
+        />
+        <button type="submit" style={styles.button}>
+          Sign in
+        </button>
+      </form>
+      <p style={styles.hint}>
+        Use the administrator email and password configured for the API.
+      </p>
     </main>
   );
 }
 
-const styles = {
+const styles: Record<string, CSSProperties> = {
   container: {
     maxWidth: '400px',
     margin: '4rem auto',
@@ -117,20 +111,6 @@ const styles = {
     color: '#f87171',
     fontSize: '0.875rem',
     margin: 0,
-  },
-  success: {
-    background: '#14532d',
-    padding: '1rem',
-    borderRadius: '4px',
-    color: '#dcfce7',
-  },
-  token: {
-    background: '#0f172a',
-    padding: '0.75rem',
-    borderRadius: '4px',
-    fontSize: '0.75rem',
-    overflowWrap: 'break-word',
-    marginBottom: '0.5rem',
   },
   hint: {
     fontSize: '0.75rem',

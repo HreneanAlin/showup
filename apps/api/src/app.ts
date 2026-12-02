@@ -1,3 +1,4 @@
+import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import { randomUUID } from 'crypto';
 import { eq } from 'drizzle-orm';
@@ -29,6 +30,9 @@ export function buildApp(config: ApiConfig = loadConfig()) {
     origin: config.CORS_ORIGIN ?? 'http://localhost:3000',
     credentials: true,
   });
+  app.register(cookie);
+  // Filled in by the requireAdmin preHandler (see auth/session.ts).
+  app.decorateRequest('admin', null);
 
   // Apply migrations and bootstrap the initial administrator from validated server configuration.
   app.addHook('onReady', async () => {
@@ -54,7 +58,10 @@ export function buildApp(config: ApiConfig = loadConfig()) {
 
   // One plugin per OpenSpec capability. Add new capabilities as `routes/<capability>.ts`.
   app.register(healthRoutes);
-  app.register(adminAuthRoutes, { db });
+  app.register(adminAuthRoutes, {
+    db,
+    secureCookies: config.NODE_ENV === 'production',
+  });
   app.register(communityRoutes, { db });
 
   return app;

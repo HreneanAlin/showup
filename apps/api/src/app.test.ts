@@ -1,65 +1,115 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { buildApp } from './app.js';
+import { SESSION_TTL_MS } from './auth/session.js';
 
 const apps: ReturnType<typeof buildApp>[] = [];
 
 afterEach(async () => {
+  vi.useRealTimers();
   await Promise.all(apps.splice(0).map((app) => app.close()));
 });
 
-function createApp() {
+const ADMIN = { email: 'admin@example.com', password: 'admin-secret-1234' };
+const SESSION_COOKIE = 'admin_session';
+
+function createApp(nodeEnv: 'test' | 'production' = 'test') {
   const app = buildApp({
-    NODE_ENV: 'test',
+    NODE_ENV: nodeEnv,
     PORT: 3001,
     CORS_ORIGIN: 'http://localhost:3000',
     DATABASE_URL: ':memory:',
-    ADMIN_EMAIL: 'admin@example.com',
-    ADMIN_PASSWORD: 'admin-secret-1234',
+    ADMIN_EMAIL: ADMIN.email,
+    ADMIN_PASSWORD: ADMIN.password,
   });
   apps.push(app);
   return app;
 }
 
+type TestApp = ReturnType<typeof createApp>;
+
+function login(app: TestApp) {
+  return app.inject({
+    method: 'POST',
+    url: '/api/v1/admin/login',
+    body: ADMIN,
+  });
+}
+
+/** Logs in and returns the `cookies` option for authenticated `inject()` calls. */
+async function loginCookies(app: TestApp) {
+  const response = await login(app);
+  const cookie = response.cookies.find((c) => c.name === SESSION_COOKIE);
+  if (!cookie) throw new Error('login did not set the session cookie');
+  return { [SESSION_COOKIE]: cookie.value };
+}
+
 describe('application routes', () => {
   it('returns health without listening on a network port', async () => {
-    const response = await createApp().inject({ method: 'GET', url: '/health' });
+    const response = await createApp().inject({
+      method: 'GET',
+      url: '/health',
+    });
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ status: 'ok' });
   });
 
   it('returns a versioned greeting', async () => {
-    const response = await createApp().inject({ method: 'GET', url: '/api/v1/greeting?name=Ada' });
+    const response = await createApp().inject({
+      method: 'GET',
+      url: '/api/v1/greeting?name=Ada',
+    });
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ message: 'Hello, Ada.' });
   });
 
   it('returns the standard validation error envelope', async () => {
-    const response = await createApp().inject({ method: 'GET', url: '/api/v1/greeting?name=' });
+    const response = await createApp().inject({
+      method: 'GET',
+      url: '/api/v1/greeting?name=',
+    });
 
     expect(response.statusCode).toBe(400);
     expect(response.json()).toEqual({
-      error: { code: 'VALIDATION_ERROR', message: 'The greeting query is invalid.' },
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'The greeting query is invalid.',
+      },
     });
   });
 });
 
 describe('administrator authentication', () => {
-  it('logs in with valid credentials and returns a session token', async () => {
-    const app = createApp();
-    const response = await app.inject({
-      method: 'POST',
-      url: '/api/v1/admin/login',
-      body: { email: 'admin@example.com', password: 'admin-secret-1234' },
-    });
+  it('sets an httpOnly session cookie and keeps the token out of the body', async () => {
+    const response = await login(createApp());
 
     expect(response.statusCode).toBe(200);
+    const cookie = response.cookies.find((c) => c.name === SESSION_COOKIE);
+    expect(cookie).toBeDefined();
+    expect(cookie?.value.length).toBeGreaterThanOrEqual(32);
+    expect(cookie).toMatchObject({
+      httpOnly: true,
+      sameSite: 'Lax',
+      path: '/',
+    });
+    expect(cookie?.secure).toBeFalsy();
+
     const body = response.json();
-    expect(typeof body.token).toBe('string');
-    expect(body.token.length).toBeGreaterThan(0);
+    expect(Object.keys(body).sort()).toEqual(['expiresAt', 'ok']);
+    expect(body.ok).toBe(true);
     expect(new Date(body.expiresAt).getTime()).toBeGreaterThan(Date.now());
+    expect(cookie?.expires?.getTime()).toBe(
+      Math.floor(new Date(body.expiresAt).getTime() / 1000) * 1000,
+    );
+    expect(response.body).not.toContain(cookie?.value);
+  });
+
+  it('marks the session cookie Secure in production', async () => {
+    const response = await login(createApp('production'));
+    const cookie = response.cookies.find((c) => c.name === SESSION_COOKIE);
+    expect(cookie?.secure).toBe(true);
   });
 
   it('rejects login with invalid password', async () => {
@@ -67,10 +117,11 @@ describe('administrator authentication', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/api/v1/admin/login',
-      body: { email: 'admin@example.com', password: 'wrong-password' },
+      body: { email: ADMIN.email, password: 'wrong-password' },
     });
 
     expect(response.statusCode).toBe(401);
+    expect(response.cookies).toHaveLength(0);
     expect(response.json()).toEqual({
       error: { code: 'UNAUTHORIZED', message: 'Invalid email or password.' },
     });
@@ -90,10 +141,128 @@ describe('administrator authentication', () => {
     });
   });
 
+  it('returns the signed-in administrator from /me', async () => {
+    const app = createApp();
+    const cookies = await loginCookies(app);
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/me',
+      cookies,
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = response.json();
+    expect(body).toEqual({
+      admin: { id: expect.any(String), email: ADMIN.email },
+    });
+  });
+
+  it('returns 401 from /me without a session cookie', async () => {
+    const response = await createApp().inject({
+      method: 'GET',
+      url: '/api/v1/admin/me',
+    });
+
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toEqual({
+      error: { code: 'UNAUTHORIZED', message: 'Authentication required.' },
+    });
+  });
+
+  it('returns 401 for an unknown session cookie', async () => {
+    const response = await createApp().inject({
+      method: 'GET',
+      url: '/api/v1/admin/me',
+      cookies: { [SESSION_COOKIE]: 'not-a-real-session' },
+    });
+
+    expect(response.statusCode).toBe(401);
+    expect(response.json().error.code).toBe('UNAUTHORIZED');
+  });
+
+  it('returns 401 once the session has expired', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const app = createApp();
+    const cookies = await loginCookies(app);
+    const valid = await app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/me',
+      cookies,
+    });
+    expect(valid.statusCode).toBe(200);
+
+    vi.setSystemTime(Date.now() + SESSION_TTL_MS + 1000);
+
+    const me = await app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/me',
+      cookies,
+    });
+    expect(me.statusCode).toBe(401);
+    expect(me.json()).toEqual({
+      error: { code: 'UNAUTHORIZED', message: 'Invalid or expired session.' },
+    });
+  });
+
+  it('ignores a Bearer header: only the session cookie authenticates', async () => {
+    const app = createApp();
+    const cookies = await loginCookies(app);
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/me',
+      headers: { authorization: `Bearer ${cookies[SESSION_COOKIE]}` },
+    });
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('logs out: deletes the session and clears the cookie', async () => {
+    const app = createApp();
+    const cookies = await loginCookies(app);
+
+    const before = await app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/me',
+      cookies,
+    });
+    expect(before.statusCode).toBe(200);
+
+    const logout = await app.inject({
+      method: 'POST',
+      url: '/api/v1/admin/logout',
+      cookies,
+    });
+    expect(logout.statusCode).toBe(200);
+    expect(logout.json()).toEqual({ ok: true });
+    const cleared = logout.cookies.find((c) => c.name === SESSION_COOKIE);
+    expect(cleared?.value).toBe('');
+    expect(cleared?.expires?.getTime()).toBeLessThanOrEqual(Date.now());
+
+    // Replaying the old cookie must fail: the session row is gone, not just the cookie.
+    const me = await app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/me',
+      cookies,
+    });
+    expect(me.statusCode).toBe(401);
+    const list = await app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/communities',
+      cookies,
+    });
+    expect(list.statusCode).toBe(401);
+  });
+});
+
+describe('community administration', () => {
   it('requires authentication for community routes', async () => {
     const app = createApp();
 
-    const listResponse = await app.inject({ method: 'GET', url: '/api/v1/admin/communities' });
+    const listResponse = await app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/communities',
+    });
     expect(listResponse.statusCode).toBe(401);
 
     const createResponse = await app.inject({
@@ -102,22 +271,23 @@ describe('administrator authentication', () => {
       body: { name: 'Test City', timeZone: 'America/New_York' },
     });
     expect(createResponse.statusCode).toBe(401);
+
+    const updateResponse = await app.inject({
+      method: 'PUT',
+      url: '/api/v1/admin/communities/some-id',
+      body: { name: 'Renamed' },
+    });
+    expect(updateResponse.statusCode).toBe(401);
   });
 
   it('creates and lists communities with a valid admin session', async () => {
     const app = createApp();
-
-    const loginResponse = await app.inject({
-      method: 'POST',
-      url: '/api/v1/admin/login',
-      body: { email: 'admin@example.com', password: 'admin-secret-1234' },
-    });
-    const token = loginResponse.json().token;
+    const cookies = await loginCookies(app);
 
     const createResponse = await app.inject({
       method: 'POST',
       url: '/api/v1/admin/communities',
-      headers: { authorization: `Bearer ${token}` },
+      cookies,
       body: { name: 'Springfield', timeZone: 'America/Chicago' },
     });
     expect(createResponse.statusCode).toBe(201);
@@ -127,7 +297,7 @@ describe('administrator authentication', () => {
     const listResponse = await app.inject({
       method: 'GET',
       url: '/api/v1/admin/communities',
-      headers: { authorization: `Bearer ${token}` },
+      cookies,
     });
     expect(listResponse.statusCode).toBe(200);
     expect(listResponse.json().communities).toHaveLength(1);
@@ -136,18 +306,12 @@ describe('administrator authentication', () => {
 
   it('rejects invalid time zone on community create', async () => {
     const app = createApp();
-
-    const loginResponse = await app.inject({
-      method: 'POST',
-      url: '/api/v1/admin/login',
-      body: { email: 'admin@example.com', password: 'admin-secret-1234' },
-    });
-    const token = loginResponse.json().token;
+    const cookies = await loginCookies(app);
 
     const response = await app.inject({
       method: 'POST',
       url: '/api/v1/admin/communities',
-      headers: { authorization: `Bearer ${token}` },
+      cookies,
       body: { name: 'Test City', timeZone: 'Not/AZone' },
     });
     expect(response.statusCode).toBe(400);
@@ -156,59 +320,22 @@ describe('administrator authentication', () => {
 
   it('rejects duplicate community names', async () => {
     const app = createApp();
-
-    const loginResponse = await app.inject({
-      method: 'POST',
-      url: '/api/v1/admin/login',
-      body: { email: 'admin@example.com', password: 'admin-secret-1234' },
-    });
-    const token = loginResponse.json().token;
+    const cookies = await loginCookies(app);
 
     await app.inject({
       method: 'POST',
       url: '/api/v1/admin/communities',
-      headers: { authorization: `Bearer ${token}` },
+      cookies,
       body: { name: 'Shelbyville', timeZone: 'America/Chicago' },
     });
 
     const response = await app.inject({
       method: 'POST',
       url: '/api/v1/admin/communities',
-      headers: { authorization: `Bearer ${token}` },
+      cookies,
       body: { name: 'Shelbyville', timeZone: 'America/Chicago' },
     });
     expect(response.statusCode).toBe(409);
     expect(response.json().error.code).toBe('CONFLICT');
-  });
-
-  it('logs out and invalidates the session', async () => {
-    const app = createApp();
-
-    const loginResponse = await app.inject({
-      method: 'POST',
-      url: '/api/v1/admin/login',
-      body: { email: 'admin@example.com', password: 'admin-secret-1234' },
-    });
-    const token = loginResponse.json().token;
-
-    const listBefore = await app.inject({
-      method: 'GET',
-      url: '/api/v1/admin/communities',
-      headers: { authorization: `Bearer ${token}` },
-    });
-    expect(listBefore.statusCode).toBe(200);
-
-    await app.inject({
-      method: 'POST',
-      url: '/api/v1/admin/logout',
-      headers: { authorization: `Bearer ${token}` },
-    });
-
-    const listAfter = await app.inject({
-      method: 'GET',
-      url: '/api/v1/admin/communities',
-      headers: { authorization: `Bearer ${token}` },
-    });
-    expect(listAfter.statusCode).toBe(401);
   });
 });

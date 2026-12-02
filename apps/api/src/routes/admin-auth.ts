@@ -7,8 +7,11 @@ import type { DatabaseClient } from '@repo/database';
 import { administrators, adminSessions } from '@repo/database/schema';
 
 import {
+  createRequireAdmin,
+  createSessionToken,
   hashToken,
-  readBearerToken,
+  readSessionToken,
+  SESSION_COOKIE,
   SESSION_TTL_MS,
   verifyPassword,
 } from '../auth/session.js';
@@ -16,7 +19,17 @@ import { sendApiError } from '../errors.js';
 
 export const adminAuthRoutes: FastifyPluginAsync<{
   db: DatabaseClient;
-}> = async (app, { db }) => {
+  /** Mark the session cookie `Secure` (production, served over HTTPS). */
+  secureCookies: boolean;
+}> = async (app, { db, secureCookies }) => {
+  const requireAdmin = createRequireAdmin(db);
+  const cookieOptions = {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: secureCookies,
+    path: '/',
+  } as const;
+
   app.post('/api/v1/admin/login', async (request, reply) => {
     const body = z
       .object({
@@ -52,7 +65,7 @@ export const adminAuthRoutes: FastifyPluginAsync<{
       );
     }
 
-    const token = randomUUID();
+    const token = createSessionToken();
     const now = new Date();
     const expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
     await db.insert(adminSessions).values({
@@ -63,16 +76,28 @@ export const adminAuthRoutes: FastifyPluginAsync<{
       createdAt: now,
     });
 
-    return reply.send({ token, expiresAt });
+    // The token travels only in the httpOnly cookie, never in a response body.
+    reply.setCookie(SESSION_COOKIE, token, {
+      ...cookieOptions,
+      expires: expiresAt,
+    });
+    return reply.send({ ok: true, expiresAt });
   });
 
   app.post('/api/v1/admin/logout', async (request, reply) => {
-    const token = readBearerToken(request);
+    const token = readSessionToken(request);
     if (token) {
       await db
         .delete(adminSessions)
         .where(eq(adminSessions.tokenHash, hashToken(token)));
     }
+    reply.clearCookie(SESSION_COOKIE, cookieOptions);
     return reply.send({ ok: true });
   });
+
+  app.get(
+    '/api/v1/admin/me',
+    { preHandler: requireAdmin },
+    async (request) => ({ admin: request.admin }),
+  );
 };

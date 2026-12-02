@@ -1,8 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 
 interface Community {
   id: string;
@@ -12,8 +11,10 @@ interface Community {
   updatedAt: string;
 }
 
+const COMMUNITIES_URL = '/api/v1/admin/communities';
+
 export default function CommunityManagement() {
-  const [token, setToken] = useState<string>('');
+  const router = useRouter();
   const [communities, setCommunities] = useState<Community[]>([]);
   const [name, setName] = useState('');
   const [timeZone, setTimeZone] = useState('');
@@ -21,48 +22,58 @@ export default function CommunityManagement() {
   const [success, setSuccess] = useState('');
 
   useEffect(() => {
-    if (token) {
-      loadCommunities();
-    }
-  }, [token]);
-
-  async function loadCommunities() {
-    try {
-      const response = await fetch(`${apiUrl}/api/v1/admin/communities`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setCommunities(data.communities);
-      } else {
-        setError('Failed to load communities.');
+    let cancelled = false;
+    async function loadCommunities() {
+      try {
+        const response = await fetch(COMMUNITIES_URL, {
+          credentials: 'include',
+        });
+        if (cancelled) return;
+        if (response.status === 401) {
+          router.replace('/admin/login');
+          return;
+        }
+        if (!response.ok) {
+          setError('Failed to load communities.');
+          return;
+        }
+        const data = (await response.json()) as { communities: Community[] };
+        if (!cancelled) setCommunities(data.communities);
+      } catch {
+        if (!cancelled) setError('Failed to load communities.');
       }
-    } catch {
-      setError('Failed to load communities.');
     }
-  }
+    void loadCommunities();
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
-  async function handleCreate(event: React.FormEvent) {
+  async function handleCreate(event: FormEvent) {
     event.preventDefault();
     setError('');
     setSuccess('');
     try {
-      const response = await fetch(`${apiUrl}/api/v1/admin/communities`, {
+      const response = await fetch(COMMUNITIES_URL, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, timeZone }),
       });
       if (response.ok) {
-        const data = await response.json();
-        setCommunities([...communities, data.community]);
+        const data = (await response.json()) as { community: Community };
+        setCommunities((current) => [...current, data.community]);
         setName('');
         setTimeZone('');
         setSuccess('Community created.');
+      } else if (response.status === 401) {
+        router.replace('/admin/login');
       } else if (response.status === 409) {
         setError('A community with this name already exists.');
+      } else if (response.status === 400) {
+        setError(
+          'Check the name and use a valid IANA time zone, e.g. Europe/Bucharest.',
+        );
       } else {
         setError('Failed to create community.');
       }
@@ -80,8 +91,12 @@ export default function CommunityManagement() {
         {error && <p style={styles.error}>{error}</p>}
         {success && <p style={styles.success}>{success}</p>}
         <form onSubmit={handleCreate} style={styles.form}>
-          <label style={styles.label}>Community Name</label>
+          <label style={styles.label} htmlFor="community-name">
+            Community Name
+          </label>
           <input
+            id="community-name"
+            name="community-name"
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -89,8 +104,12 @@ export default function CommunityManagement() {
             required
             style={styles.input}
           />
-          <label style={styles.label}>Time Zone (IANA)</label>
+          <label style={styles.label} htmlFor="community-time-zone">
+            Time Zone (IANA)
+          </label>
           <input
+            id="community-time-zone"
+            name="community-time-zone"
             type="text"
             value={timeZone}
             onChange={(e) => setTimeZone(e.target.value)}
@@ -98,18 +117,13 @@ export default function CommunityManagement() {
             required
             style={styles.input}
           />
-          <button type="submit" style={styles.button} disabled={!token}>
+          <button type="submit" style={styles.button}>
             Add Community
           </button>
         </form>
-        {!token && (
-          <p style={styles.hint}>
-            Please sign in as administrator on the <a href="/admin/login" style={styles.link}>login page</a> first.
-          </p>
-        )}
       </div>
 
-      <div style={styles.card} styleMarginTop="1rem">
+      <div style={styles.card}>
         <h2 style={styles.cardHeading}>Supported Communities</h2>
         <ul style={styles.list}>
           {communities.map((c) => (
@@ -117,14 +131,16 @@ export default function CommunityManagement() {
               <strong>{c.name}</strong> - {c.timeZone}
             </li>
           ))}
-          {communities.length === 0 && <p style={styles.empty}>No communities yet.</p>}
+          {communities.length === 0 && (
+            <p style={styles.empty}>No communities yet.</p>
+          )}
         </ul>
       </div>
     </main>
   );
 }
 
-const styles = {
+const styles: Record<string, CSSProperties> = {
   container: {
     maxWidth: '720px',
     margin: '2rem auto',
@@ -186,15 +202,6 @@ const styles = {
     color: '#4ade80',
     fontSize: '0.875rem',
     margin: 0,
-  },
-  hint: {
-    fontSize: '0.875rem',
-    color: '#94a3b8',
-    marginTop: '0.5rem',
-  },
-  link: {
-    color: '#67e8f9',
-    textDecoration: 'underline',
   },
   list: {
     listStyle: 'none',

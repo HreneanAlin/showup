@@ -1,5 +1,19 @@
 schema: spec-driven
 
+context: |
+  Stack: pnpm + Turborepo monorepo. apps/web is Next.js 16 / React 19; apps/api is Fastify 5 with Zod
+  validation; packages/database is Drizzle ORM on SQLite (better-sqlite3). Node 22+.
+  All public API routes are versioned under /api/v1 and return { error: { code, message } } on failure.
+  Each capability maps to one Fastify plugin in apps/api/src/routes/<capability>.ts.
+  Use the domain language in GLOSSARY.md and respect the decisions in docs/adr/.
+  This is a demo: no external identity providers, email delivery or paid services.
+  Every task must end in something verifiable (a route test, a typecheck, or a browser check via the brave MCP).
+
+rules:
+  tasks:
+    - Each task names the files or capability it touches and how it is verified.
+    - UI tasks are verified in the browser with the verify-ui skill, not only by typecheck.
+
 # Project context (optional)
 # Add only constraints that should guide OpenSpec artifacts and workflows.
 # Include constraints an agent cannot infer by reading the code.

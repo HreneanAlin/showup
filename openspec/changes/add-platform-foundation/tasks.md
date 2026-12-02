@@ -2,10 +2,10 @@
 
 ## 1. Workspace and configuration
 
-- [ ] 1.1 Create the framework-neutral `packages/database` workspace with package exports and verify pnpm resolves it from `apps/api`.
-- [ ] 1.2 Add pinned Drizzle, SQLite-driver, Vitest, and test-support dependencies in their owning workspaces and verify `pnpm install` succeeds.
-- [ ] 1.3 Add safe API/database `.env.example` files and startup configuration validation; verify a missing required setting fails without revealing secrets.
-- [ ] 1.4 Add root Turborepo database/test tasks with declared outputs and verify `pnpm --filter @repo/api typecheck` succeeds.
+- [x] 1.1 Create the framework-neutral `packages/database` workspace with package exports and verify pnpm resolves it from `apps/api`.
+- [x] 1.2 Add pinned Drizzle, SQLite-driver, Vitest, and test-support dependencies in their owning workspaces and verify `pnpm install` succeeds.
+- [x] 1.3 Add safe API/database `.env.example` files and startup configuration validation; verify a missing required setting fails without revealing secrets.
+- [x] 1.4 Add root Turborepo database/test tasks with declared outputs and verify `pnpm --filter @repo/api typecheck` succeeds.
 
 ## 2. Persistence baseline
 

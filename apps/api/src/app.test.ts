@@ -1,7 +1,21 @@
+import { randomUUID } from 'crypto';
+import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  createDatabase,
+  runMigrations,
+  type DatabaseClient,
+} from '@repo/database';
+import {
+  administrators,
+  adminSessions,
+  communities,
+} from '@repo/database/schema';
+
 import { buildApp } from './app.js';
-import { SESSION_TTL_MS } from './auth/session.js';
+import { hashPassword, hashToken, SESSION_TTL_MS } from './auth/session.js';
+import { isUniqueViolation } from './routes/communities.js';
 
 const apps: ReturnType<typeof buildApp>[] = [];
 
@@ -13,15 +27,21 @@ afterEach(async () => {
 const ADMIN = { email: 'admin@example.com', password: 'admin-secret-1234' };
 const SESSION_COOKIE = 'admin_session';
 
-function createApp(nodeEnv: 'test' | 'production' = 'test') {
-  const app = buildApp({
-    NODE_ENV: nodeEnv,
-    PORT: 3001,
-    CORS_ORIGIN: 'http://localhost:3000',
-    DATABASE_URL: ':memory:',
-    ADMIN_EMAIL: ADMIN.email,
-    ADMIN_PASSWORD: ADMIN.password,
-  });
+function createApp(
+  nodeEnv: 'test' | 'production' = 'test',
+  db?: DatabaseClient,
+) {
+  const app = buildApp(
+    {
+      NODE_ENV: nodeEnv,
+      PORT: 3001,
+      CORS_ORIGIN: 'http://localhost:3000',
+      DATABASE_URL: ':memory:',
+      ADMIN_EMAIL: ADMIN.email,
+      ADMIN_PASSWORD: ADMIN.password,
+    },
+    db,
+  );
   apps.push(app);
   return app;
 }
@@ -337,5 +357,202 @@ describe('community administration', () => {
     });
     expect(response.statusCode).toBe(409);
     expect(response.json().error.code).toBe('CONFLICT');
+  });
+});
+
+/** A migrated in-memory database the test can seed before the app starts. */
+function createMigratedDatabase() {
+  const db = createDatabase(':memory:');
+  runMigrations(db);
+  return db;
+}
+
+async function insertSession(
+  db: DatabaseClient,
+  administratorId: string,
+  expiresAt: Date,
+) {
+  const token = randomUUID();
+  await db.insert(adminSessions).values({
+    id: randomUUID(),
+    administratorId,
+    tokenHash: hashToken(token),
+    expiresAt,
+    createdAt: new Date(),
+  });
+  return token;
+}
+
+describe('expired session cleanup', () => {
+  it('deletes expired sessions on API startup and keeps live ones', async () => {
+    const db = createMigratedDatabase();
+    const administratorId = randomUUID();
+    await db.insert(administrators).values({
+      id: administratorId,
+      email: 'other-admin@example.com',
+      passwordHash: await hashPassword('another-password-1'),
+      createdAt: new Date(),
+    });
+    await insertSession(db, administratorId, new Date(Date.now() - 1000));
+    const liveToken = await insertSession(
+      db,
+      administratorId,
+      new Date(Date.now() + SESSION_TTL_MS),
+    );
+
+    await createApp('test', db).ready();
+
+    const remaining = await db.select().from(adminSessions);
+    expect(remaining.map((s) => s.tokenHash)).toEqual([hashToken(liveToken)]);
+  });
+
+  it('deletes expired sessions when an administrator logs in', async () => {
+    const db = createMigratedDatabase();
+    const app = createApp('test', db);
+    await app.ready();
+    const [admin] = await db
+      .select()
+      .from(administrators)
+      .where(eq(administrators.email, ADMIN.email));
+    await insertSession(db, admin.id, new Date(Date.now() - 1000));
+    expect(await db.select().from(adminSessions)).toHaveLength(1);
+
+    const response = await login(app);
+    expect(response.statusCode).toBe(200);
+
+    const remaining = await db.select().from(adminSessions);
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].expiresAt.getTime()).toBeGreaterThan(Date.now());
+  });
+});
+
+describe('community names', () => {
+  async function create(
+    app: TestApp,
+    cookies: Record<string, string>,
+    name: string,
+  ) {
+    return app.inject({
+      method: 'POST',
+      url: '/api/v1/admin/communities',
+      cookies,
+      body: { name, timeZone: 'Europe/Bucharest' },
+    });
+  }
+
+  it('stores names trimmed with inner whitespace collapsed', async () => {
+    const app = createApp();
+    const cookies = await loginCookies(app);
+
+    const response = await create(app, cookies, '  Cluj \t  Napoca  ');
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json().community.name).toBe('Cluj Napoca');
+  });
+
+  it('rejects a name that is only whitespace', async () => {
+    const app = createApp();
+    const cookies = await loginCookies(app);
+
+    const response = await create(app, cookies, '   \t ');
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it.each([
+    ['different case', 'Iasi', 'IASI'],
+    ['extra whitespace', 'Baia Mare', '  baia   MARE '],
+    ['non-ASCII letters', 'Brașov', 'BRAȘOV'],
+    ['NFD vs NFC accents', 'Brașov', 'Brașov'],
+  ])(
+    'rejects a duplicate that differs only by %s',
+    async (_label, first, second) => {
+      const app = createApp();
+      const cookies = await loginCookies(app);
+
+      expect((await create(app, cookies, first)).statusCode).toBe(201);
+      const duplicate = await create(app, cookies, second);
+
+      expect(duplicate.statusCode).toBe(409);
+      expect(duplicate.json()).toEqual({
+        error: {
+          code: 'CONFLICT',
+          message: 'A community with this name already exists.',
+        },
+      });
+    },
+  );
+
+  it('returns 409 when an update renames onto another community', async () => {
+    const app = createApp();
+    const cookies = await loginCookies(app);
+    await create(app, cookies, 'Timisoara');
+    const oradea = (await create(app, cookies, 'Oradea')).json().community;
+
+    for (const name of ['Timisoara', 'timisoara ']) {
+      const response = await app.inject({
+        method: 'PUT',
+        url: `/api/v1/admin/communities/${oradea.id}`,
+        cookies,
+        body: { name },
+      });
+      expect(response.statusCode).toBe(409);
+      expect(response.json().error.code).toBe('CONFLICT');
+    }
+
+    const list = await app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/communities',
+      cookies,
+    });
+    const names = list
+      .json()
+      .communities.map((c: { name: string }) => c.name)
+      .sort();
+    expect(names).toEqual(['Oradea', 'Timisoara']);
+  });
+
+  it('lets an update change the case of its own name', async () => {
+    const app = createApp();
+    const cookies = await loginCookies(app);
+    const created = (await create(app, cookies, 'sibiu')).json().community;
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: `/api/v1/admin/communities/${created.id}`,
+      cookies,
+      body: { name: '  Sibiu ' },
+    });
+
+    expect(response.statusCode).toBe(200);
+    const list = await app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/communities',
+      cookies,
+    });
+    expect(list.json().communities[0].name).toBe('Sibiu');
+  });
+
+  it('enforces case-insensitive uniqueness in the database as a backstop', async () => {
+    const db = createMigratedDatabase();
+    const row = (name: string) => ({
+      id: randomUUID(),
+      name,
+      timeZone: 'Europe/Bucharest',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    await db.insert(communities).values(row('Constanta'));
+
+    let caught: unknown;
+    try {
+      await db.insert(communities).values(row('CONSTANTA'));
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeDefined();
+    expect(isUniqueViolation(caught)).toBe(true);
   });
 });

@@ -2,29 +2,30 @@ import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import { randomUUID } from 'crypto';
 import { eq } from 'drizzle-orm';
-import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import Fastify from 'fastify';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-import { createDatabase } from '@repo/database';
+import {
+  createDatabase,
+  runMigrations,
+  type DatabaseClient,
+} from '@repo/database';
 import { administrators } from '@repo/database/schema';
 
-import { hashPassword } from './auth/session.js';
+import { deleteExpiredSessions, hashPassword } from './auth/session.js';
 import { loadConfig, type ApiConfig } from './config.js';
 import { adminAuthRoutes } from './routes/admin-auth.js';
 import { communityRoutes } from './routes/communities.js';
 import { healthRoutes } from './routes/health.js';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const MIGRATIONS_FOLDER = resolve(
-  __dirname,
-  '../../../packages/database/drizzle',
-);
-
-export function buildApp(config: ApiConfig = loadConfig()) {
+/**
+ * @param db Injected by tests that need to seed or inspect the database; defaults to a
+ *   client for `config.DATABASE_URL`.
+ */
+export function buildApp(
+  config: ApiConfig = loadConfig(),
+  db: DatabaseClient = createDatabase(config.DATABASE_URL),
+) {
   const app = Fastify({ logger: true });
-  const db = createDatabase(config.DATABASE_URL);
 
   app.register(cors, {
     origin: config.CORS_ORIGIN ?? 'http://localhost:3000',
@@ -36,7 +37,8 @@ export function buildApp(config: ApiConfig = loadConfig()) {
 
   // Apply migrations and bootstrap the initial administrator from validated server configuration.
   app.addHook('onReady', async () => {
-    migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+    runMigrations(db);
+    await deleteExpiredSessions(db);
 
     if (config.ADMIN_EMAIL && config.ADMIN_PASSWORD) {
       const existing = await db

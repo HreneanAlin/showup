@@ -18,10 +18,54 @@ function isValidTimeZone(timeZone: string) {
   }
 }
 
+/** The display form we store: Unicode NFC, trimmed, inner whitespace collapsed to one space. */
+export function normalizeCommunityName(name: string) {
+  return name.normalize('NFC').trim().replace(/\s+/g, ' ');
+}
+
+/** The key names are unique by: case-insensitive, including non-ASCII letters. */
+function communityNameKey(name: string) {
+  return normalizeCommunityName(name).toLowerCase();
+}
+
+const communityName = z
+  .string()
+  .transform(normalizeCommunityName)
+  .pipe(z.string().min(1).max(100));
+
+export function isUniqueViolation(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { code, cause } = error as { code?: unknown; cause?: unknown };
+  return code === 'SQLITE_CONSTRAINT_UNIQUE' || isUniqueViolation(cause);
+}
+
 export const communityRoutes: FastifyPluginAsync<{
   db: DatabaseClient;
 }> = async (app, { db }) => {
   const requireAdmin = createRequireAdmin(db);
+
+  /**
+   * Whether another community already uses this name, ignoring case. Compared in JS because
+   * SQLite's lower() only folds ASCII; the `communities_name_lower_unique` index is a backstop.
+   */
+  async function nameIsTaken(name: string, exceptId?: string) {
+    const key = communityNameKey(name);
+    const rows = await db
+      .select({ id: communities.id, name: communities.name })
+      .from(communities);
+    return rows.some(
+      (row) => row.id !== exceptId && communityNameKey(row.name) === key,
+    );
+  }
+
+  function sendNameConflict(reply: Parameters<typeof sendApiError>[0]) {
+    return sendApiError(
+      reply,
+      409,
+      'CONFLICT',
+      'A community with this name already exists.',
+    );
+  }
 
   app.get(
     '/api/v1/admin/communities',
@@ -37,10 +81,7 @@ export const communityRoutes: FastifyPluginAsync<{
     { preHandler: requireAdmin },
     async (request, reply) => {
       const body = z
-        .object({
-          name: z.string().trim().min(1).max(100),
-          timeZone: z.string(),
-        })
+        .object({ name: communityName, timeZone: z.string() })
         .safeParse(request.body);
 
       if (!body.success) {
@@ -61,6 +102,8 @@ export const communityRoutes: FastifyPluginAsync<{
         );
       }
 
+      if (await nameIsTaken(body.data.name)) return sendNameConflict(reply);
+
       const now = new Date();
       try {
         const [created] = await db
@@ -75,15 +118,7 @@ export const communityRoutes: FastifyPluginAsync<{
           .returning();
         return reply.status(201).send({ community: created });
       } catch (error) {
-        const err = error as { code?: string };
-        if (err.code === 'SQLITE_CONSTRAINT_UNIQUE') {
-          return sendApiError(
-            reply,
-            409,
-            'CONFLICT',
-            'A community with this name already exists.',
-          );
-        }
+        if (isUniqueViolation(error)) return sendNameConflict(reply);
         throw error;
       }
     },
@@ -98,7 +133,7 @@ export const communityRoutes: FastifyPluginAsync<{
         .safeParse(request.params);
       const body = z
         .object({
-          name: z.string().trim().min(1).max(100).optional(),
+          name: communityName.optional(),
           timeZone: z.string().optional(),
         })
         .safeParse(request.body);
@@ -121,7 +156,6 @@ export const communityRoutes: FastifyPluginAsync<{
         );
       }
 
-      const now = new Date();
       const existing = await db
         .select()
         .from(communities)
@@ -132,14 +166,26 @@ export const communityRoutes: FastifyPluginAsync<{
         return sendApiError(reply, 404, 'NOT_FOUND', 'Community not found.');
       }
 
-      await db
-        .update(communities)
-        .set({
-          ...(body.data.name ? { name: body.data.name } : {}),
-          ...(body.data.timeZone ? { timeZone: body.data.timeZone } : {}),
-          updatedAt: now,
-        })
-        .where(eq(communities.id, params.data.id));
+      if (
+        body.data.name &&
+        (await nameIsTaken(body.data.name, params.data.id))
+      ) {
+        return sendNameConflict(reply);
+      }
+
+      try {
+        await db
+          .update(communities)
+          .set({
+            ...(body.data.name ? { name: body.data.name } : {}),
+            ...(body.data.timeZone ? { timeZone: body.data.timeZone } : {}),
+            updatedAt: new Date(),
+          })
+          .where(eq(communities.id, params.data.id));
+      } catch (error) {
+        if (isUniqueViolation(error)) return sendNameConflict(reply);
+        throw error;
+      }
 
       return { ok: true };
     },

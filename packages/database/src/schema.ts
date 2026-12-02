@@ -1,4 +1,10 @@
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
+import {
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 
 export const applicationMetadata = sqliteTable('application_metadata', {
   key: text('key').primaryKey(),
@@ -6,13 +12,21 @@ export const applicationMetadata = sqliteTable('application_metadata', {
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
 });
 
-export const communities = sqliteTable('communities', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull().unique(),
-  timeZone: text('time_zone').notNull(),
-  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
-  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
-});
+export const communities = sqliteTable(
+  'communities',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull().unique(),
+    timeZone: text('time_zone').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
+  },
+  (table) => [
+    // Case-insensitive uniqueness backstop. SQLite's lower() folds ASCII only, so the API
+    // also compares Unicode-lowercased names before writing.
+    uniqueIndex('communities_name_lower_unique').on(sql`lower(${table.name})`),
+  ],
+);
 
 export const administrators = sqliteTable('administrators', {
   id: text('id').primaryKey(),

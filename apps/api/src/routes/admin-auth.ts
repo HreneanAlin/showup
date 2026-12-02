@@ -9,6 +9,7 @@ import { administrators, adminSessions } from '@repo/database/schema';
 import {
   createRequireAdmin,
   createSessionToken,
+  deleteExpiredSessions,
   hashToken,
   readSessionToken,
   SESSION_COOKIE,
@@ -64,6 +65,8 @@ export const adminAuthRoutes: FastifyPluginAsync<{
         'Invalid email or password.',
       );
     }
+
+    await deleteExpiredSessions(db);
 
     const token = createSessionToken();
     const now = new Date();

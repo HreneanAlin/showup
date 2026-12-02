@@ -1,6 +1,6 @@
 import { compare, hash } from 'bcrypt';
 import { createHash, randomBytes } from 'crypto';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, lte } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { DatabaseClient } from '@repo/database';
@@ -38,6 +38,13 @@ export async function hashPassword(password: string) {
 
 export async function verifyPassword(password: string, passwordHash: string) {
   return compare(password, passwordHash);
+}
+
+/** Removes sessions past their expiry; they can never authenticate again. */
+export async function deleteExpiredSessions(db: DatabaseClient) {
+  await db
+    .delete(adminSessions)
+    .where(lte(adminSessions.expiresAt, new Date()));
 }
 
 export function readSessionToken(request: FastifyRequest): string | null {

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `communities_name_lower_unique` ON `communities` (lower("name"));

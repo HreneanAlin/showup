@@ -8,22 +8,42 @@ export default function AdminLogin() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
 
   async function handleLogin(event: FormEvent) {
     event.preventDefault();
     setError('');
-    // The API answers with an httpOnly session cookie; the page never sees the token.
-    const response = await fetch('/api/v1/admin/login', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
-    if (!response.ok) {
-      setError('Invalid email or password.');
+    setPending(true);
+    let response: Response;
+    try {
+      // The API answers with an httpOnly session cookie; the page never sees the token.
+      response = await fetch('/api/v1/admin/login', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+    } catch {
+      setError(
+        'Could not reach the server. Check your connection and try again.',
+      );
+      setPending(false);
       return;
     }
-    router.replace('/admin/communities');
+    if (response.ok) {
+      router.replace('/admin/communities');
+      return;
+    }
+    setPending(false);
+    // 400 means the form was malformed and 401 means wrong credentials; anything else (such
+    // as the proxy's 5xx when the API is down) is a server problem, not the user's mistake.
+    if (response.status === 400 || response.status === 401) {
+      setError('Invalid email or password.');
+    } else {
+      setError(
+        'The server could not sign you in right now. Try again in a moment.',
+      );
+    }
   }
 
   return (
@@ -57,8 +77,8 @@ export default function AdminLogin() {
           required
           style={styles.input}
         />
-        <button type="submit" style={styles.button}>
-          Sign in
+        <button type="submit" style={styles.button} disabled={pending}>
+          {pending ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
       <p style={styles.hint}>

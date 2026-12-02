@@ -10,6 +10,7 @@ pnpm + Turborepo monorepo:
 - `apps/web` — Next.js 16 / React 19 client, http://localhost:3000
 - `apps/api` — Fastify 5 API, http://localhost:3001 (routes under `/api/v1`)
 - `packages/database` — Drizzle schema + SQLite client (`@repo/database`)
+- `packages/contracts` — Zod request/response schemas shared by API and web (`@repo/contracts`)
 
 ## Commands
 
@@ -29,6 +30,11 @@ Prefer the filtered command while iterating; run `pnpm check` before saying a ch
 - API routes live in `apps/api/src/routes/<capability>.ts` as Fastify plugins, registered in `apps/api/src/app.ts`.
   One file per OpenSpec capability (e.g. `admin-auth`, `communities`). Shared auth helpers live in `apps/api/src/auth/`.
 - Route tests live next to the app in `apps/api/src/*.test.ts` and use `app.inject()` with `DATABASE_URL: ':memory:'`.
+- Request/response shapes live in `packages/contracts/src/<capability>.ts` (one file and one
+  `exports` subpath per capability, e.g. `@repo/contracts/communities`; no index barrel).
+  API routes pass them to `schema` (validated via `fastify-type-provider-zod`); `apps/web/lib/admin-api.ts`
+  wraps them in typed fetch helpers. Change the contract first, then both sides. Response schemas
+  must not use `.transform()` (responses are encoded); use a codec, as for timestamps.
 - Schema changes: edit `packages/database/src/schema.ts`, then `pnpm db:generate`; never hand-edit files in `packages/database/drizzle/`.
 
 ## Workflow

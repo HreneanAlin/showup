@@ -3,13 +3,13 @@ import { createHash, randomBytes } from 'crypto';
 import { and, eq, gt, lte } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
+import { ADMIN_SESSION_COOKIE } from '@repo/contracts/admin-auth';
 import type { DatabaseClient } from '@repo/database';
 import { administrators, adminSessions } from '@repo/database/schema';
 
 import { sendApiError } from '../errors.js';
 
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-export const SESSION_COOKIE = 'admin_session';
 
 export interface AuthenticatedAdmin {
   id: string;
@@ -48,7 +48,20 @@ export async function deleteExpiredSessions(db: DatabaseClient) {
 }
 
 export function readSessionToken(request: FastifyRequest): string | null {
-  return request.cookies[SESSION_COOKIE] || null;
+  return request.cookies[ADMIN_SESSION_COOKIE] || null;
+}
+
+/**
+ * The administrator `requireAdmin` attached to this request. Throws (a 500) if the route
+ * forgot to install the `requireAdmin` preHandler, rather than serving it unauthenticated.
+ */
+export function getAdmin(request: FastifyRequest): AuthenticatedAdmin {
+  if (!request.admin) {
+    throw new Error(
+      `getAdmin() on ${request.routeOptions.url} without requireAdmin`,
+    );
+  }
+  return request.admin;
 }
 
 /**

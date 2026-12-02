@@ -3,15 +3,9 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 
-interface Community {
-  id: string;
-  name: string;
-  timeZone: string;
-  createdAt: string;
-  updatedAt: string;
-}
+import type { Community } from '@repo/contracts/communities';
 
-const COMMUNITIES_URL = '/api/v1/admin/communities';
+import { createCommunity, listCommunities } from '../../../../lib/admin-api';
 
 export default function CommunityManagement() {
   const router = useRouter();
@@ -25,20 +19,15 @@ export default function CommunityManagement() {
     let cancelled = false;
     async function loadCommunities() {
       try {
-        const response = await fetch(COMMUNITIES_URL, {
-          credentials: 'include',
-        });
+        const result = await listCommunities();
         if (cancelled) return;
-        if (response.status === 401) {
+        if (result.ok) {
+          setCommunities(result.data.communities);
+        } else if (result.status === 401) {
           router.replace('/admin/login');
-          return;
-        }
-        if (!response.ok) {
+        } else {
           setError('Failed to load communities.');
-          return;
         }
-        const data = (await response.json()) as { communities: Community[] };
-        if (!cancelled) setCommunities(data.communities);
       } catch {
         if (!cancelled) setError('Failed to load communities.');
       }
@@ -54,23 +43,18 @@ export default function CommunityManagement() {
     setError('');
     setSuccess('');
     try {
-      const response = await fetch(COMMUNITIES_URL, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, timeZone }),
-      });
-      if (response.ok) {
-        const data = (await response.json()) as { community: Community };
-        setCommunities((current) => [...current, data.community]);
+      const result = await createCommunity({ name, timeZone });
+      if (result.ok) {
+        const { community } = result.data;
+        setCommunities((current) => [...current, community]);
         setName('');
         setTimeZone('');
         setSuccess('Community created.');
-      } else if (response.status === 401) {
+      } else if (result.status === 401) {
         router.replace('/admin/login');
-      } else if (response.status === 409) {
+      } else if (result.status === 409) {
         setError('A community with this name already exists.');
-      } else if (response.status === 400) {
+      } else if (result.status === 400) {
         setError(
           'Check the name and use a valid IANA time zone, e.g. Europe/Bucharest.',
         );

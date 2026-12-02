@@ -2,33 +2,27 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
+import { ADMIN_SESSION_COOKIE, type Admin } from '@repo/contracts/admin-auth';
+
+import { getMe } from '../../../lib/admin-api';
+
 import { LogoutButton } from './logout-button';
 
 const apiOrigin = process.env.API_ORIGIN ?? 'http://localhost:3001';
-const SESSION_COOKIE = 'admin_session';
-
-interface SignedInAdmin {
-  id: string;
-  email: string;
-}
 
 /** Asks the API who owns the request's session cookie; `null` when it answers 401. */
-async function getSignedInAdmin(): Promise<SignedInAdmin | null> {
-  const session = (await cookies()).get(SESSION_COOKIE);
+async function getSignedInAdmin(): Promise<Admin | null> {
+  const session = (await cookies()).get(ADMIN_SESSION_COOKIE);
   if (!session) return null;
 
-  const response = await fetch(`${apiOrigin}/api/v1/admin/me`, {
-    headers: { cookie: `${SESSION_COOKIE}=${session.value}` },
+  const result = await getMe({
+    baseUrl: apiOrigin,
+    headers: { cookie: `${ADMIN_SESSION_COOKIE}=${session.value}` },
     cache: 'no-store',
   });
-  if (response.status === 401) return null;
-  if (!response.ok) {
-    throw new Error(
-      `Admin session check failed with status ${response.status}.`,
-    );
-  }
-  const body = (await response.json()) as { admin: SignedInAdmin };
-  return body.admin;
+  if (result.ok) return result.data.admin;
+  if (result.status === 401) return null;
+  throw new Error(`Admin session check failed with status ${result.status}.`);
 }
 
 /** Guards every /admin/* page except /admin/login, which lives outside this group. */

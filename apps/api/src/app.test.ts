@@ -13,6 +13,17 @@ import {
   communities,
 } from '@repo/database/schema';
 
+import {
+  adminLoginResponseSchema,
+  adminMeResponseSchema,
+} from '@repo/contracts/admin-auth';
+import {
+  createCommunityResponseSchema,
+  listCommunitiesResponseSchema,
+} from '@repo/contracts/communities';
+import { apiErrorSchema } from '@repo/contracts/errors';
+import { greetingResponseSchema } from '@repo/contracts/greeting';
+
 import { buildApp } from './app.js';
 import { hashPassword, hashToken, SESSION_TTL_MS } from './auth/session.js';
 import { isUniqueViolation } from './routes/communities.js';
@@ -554,5 +565,138 @@ describe('community names', () => {
 
     expect(caught).toBeDefined();
     expect(isUniqueViolation(caught)).toBe(true);
+  });
+});
+
+describe('contracts', () => {
+  it('serves responses that decode with the shared @repo/contracts schemas', async () => {
+    const app = createApp();
+
+    const greeting = await app.inject({
+      method: 'GET',
+      url: '/api/v1/greeting?name=Ada',
+    });
+    expect(greetingResponseSchema.parse(greeting.json())).toEqual({
+      message: 'Hello, Ada.',
+    });
+
+    const loginResponse = await login(app);
+    const loginBody = adminLoginResponseSchema.parse(loginResponse.json());
+    expect(loginBody.expiresAt).toBeInstanceOf(Date);
+
+    const cookies = await loginCookies(app);
+    const me = await app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/me',
+      cookies,
+    });
+    expect(adminMeResponseSchema.parse(me.json()).admin.email).toBe(
+      ADMIN.email,
+    );
+
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/v1/admin/communities',
+      cookies,
+      body: { name: 'Arad', timeZone: 'Europe/Bucharest' },
+    });
+    // Timestamps travel as ISO-8601 strings and decode back to Dates.
+    expect(created.json().community.createdAt).toMatch(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
+    );
+    const { community } = createCommunityResponseSchema.parse(created.json());
+    expect(community.createdAt).toBeInstanceOf(Date);
+
+    const list = await app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/communities',
+      cookies,
+    });
+    expect(
+      listCommunitiesResponseSchema.parse(list.json()).communities,
+    ).toEqual([community]);
+  });
+
+  it('prefers a refinement message, and falls back to the route message for mixed problems', async () => {
+    const app = createApp();
+    const cookies = await loginCookies(app);
+    const post = (body: object) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/admin/communities',
+        cookies,
+        body,
+      });
+
+    const badZone = await post({ name: 'Deva', timeZone: 'Not/AZone' });
+    expect(badZone.json()).toEqual({
+      error: { code: 'VALIDATION_ERROR', message: 'Invalid time zone.' },
+    });
+
+    const mixed = await post({ name: '  ', timeZone: 'Not/AZone' });
+    expect(mixed.json()).toEqual({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid community request.',
+      },
+    });
+
+    const invalidLogin = await app.inject({
+      method: 'POST',
+      url: '/api/v1/admin/login',
+      body: { email: 'not-an-email', password: 'x' },
+    });
+    expect(invalidLogin.statusCode).toBe(400);
+    expect(invalidLogin.json()).toEqual({
+      error: { code: 'VALIDATION_ERROR', message: 'Invalid login request.' },
+    });
+  });
+
+  it('answers a malformed JSON body with the standard envelope', async () => {
+    const response = await createApp().inject({
+      method: 'POST',
+      url: '/api/v1/admin/login',
+      headers: { 'content-type': 'application/json' },
+      payload: '{"email": ',
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({
+      error: { code: 'VALIDATION_ERROR', message: 'Invalid request.' },
+    });
+  });
+
+  it('answers an unknown route with the standard envelope', async () => {
+    const response = await createApp().inject({
+      method: 'GET',
+      url: '/api/v1/nope',
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(apiErrorSchema.parse(response.json())).toEqual({
+      error: { code: 'NOT_FOUND', message: 'Route not found.' },
+    });
+  });
+
+  it('hides internal details of unexpected errors and bad responses', async () => {
+    const app = createApp();
+    app.get('/test/throws', async () => {
+      throw new Error('connection string sqlite:///secret.db');
+    });
+    app.get(
+      '/test/bad-response',
+      { schema: { response: { 200: greetingResponseSchema } } },
+      async () => ({ unexpected: 'shape' }) as unknown as { message: string },
+    );
+
+    for (const url of ['/test/throws', '/test/bad-response']) {
+      const response = await app.inject({ method: 'GET', url });
+      expect(response.statusCode).toBe(500);
+      expect(response.json()).toEqual({
+        error: { code: 'INTERNAL_ERROR', message: 'Something went wrong.' },
+      });
+      expect(response.body).not.toContain('secret');
+      expect(response.body).not.toContain('schema');
+    }
   });
 });

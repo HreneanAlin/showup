@@ -3,6 +3,10 @@ import cors from '@fastify/cors';
 import { randomUUID } from 'crypto';
 import { eq } from 'drizzle-orm';
 import Fastify from 'fastify';
+import {
+  serializerCompiler,
+  validatorCompiler,
+} from 'fastify-type-provider-zod';
 
 import {
   createDatabase,
@@ -13,6 +17,7 @@ import { administrators } from '@repo/database/schema';
 
 import { deleteExpiredSessions, hashPassword } from './auth/session.js';
 import { loadConfig, type ApiConfig } from './config.js';
+import { registerErrorHandling } from './errors.js';
 import { adminAuthRoutes } from './routes/admin-auth.js';
 import { communityRoutes } from './routes/communities.js';
 import { healthRoutes } from './routes/health.js';
@@ -26,6 +31,11 @@ export function buildApp(
   db: DatabaseClient = createDatabase(config.DATABASE_URL),
 ) {
   const app = Fastify({ logger: true });
+  // Routes declare @repo/contracts Zod schemas: requests are validated (and normalized) by
+  // them, and success responses are encoded through them, so unlisted fields never leave.
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+  registerErrorHandling(app);
 
   app.register(cors, {
     origin: config.CORS_ORIGIN ?? 'http://localhost:3000',

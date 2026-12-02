@@ -3,6 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
+import { logout } from '../../../lib/admin-api';
+
 export function LogoutButton() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -12,12 +14,9 @@ export function LogoutButton() {
     setPending(true);
     setFailed(false);
     try {
-      const response = await fetch('/api/v1/admin/logout', {
-        method: 'POST',
-        credentials: 'include',
-      });
-      if (!response.ok)
-        throw new Error(`Logout failed with status ${response.status}.`);
+      const result = await logout();
+      if (!result.ok)
+        throw new Error(`Logout failed with status ${result.status}.`);
       router.replace('/admin/login');
       router.refresh();
     } catch {

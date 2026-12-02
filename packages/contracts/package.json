@@ -1,0 +1,40 @@
+{
+  "name": "@repo/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Zod request/response schemas shared by the API and the web client. One entry per capability.",
+  "exports": {
+    "./errors": {
+      "types": "./dist/errors.d.ts",
+      "default": "./dist/errors.js"
+    },
+    "./greeting": {
+      "types": "./dist/greeting.d.ts",
+      "default": "./dist/greeting.js"
+    },
+    "./admin-auth": {
+      "types": "./dist/admin-auth.d.ts",
+      "default": "./dist/admin-auth.js"
+    },
+    "./communities": {
+      "types": "./dist/communities.d.ts",
+      "default": "./dist/communities.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^24.19.2",
+    "eslint": "^9.39.5",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.72.2"
+  }
+}

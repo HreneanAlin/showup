@@ -1,29 +1,27 @@
-import type { FastifyPluginAsync } from 'fastify';
-import { z } from 'zod';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 
-import { sendApiError } from '../errors.js';
+import {
+  GREETING_PATH,
+  greetingQuerySchema,
+  greetingResponseSchema,
+} from '@repo/contracts/greeting';
 
-export const healthRoutes: FastifyPluginAsync = async (app) => {
+export const healthRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/health', async () => ({ status: 'ok' }));
 
-  app.get('/api/v1/greeting', async (request, reply) => {
-    const query = z
-      .object({ name: z.string().trim().min(1).max(100).optional() })
-      .safeParse(request.query);
-
-    if (!query.success) {
-      return sendApiError(
-        reply,
-        400,
-        'VALIDATION_ERROR',
-        'The greeting query is invalid.',
-      );
-    }
-
-    return {
-      message: query.data.name
-        ? `Hello, ${query.data.name}.`
+  app.get(
+    GREETING_PATH,
+    {
+      schema: {
+        querystring: greetingQuerySchema,
+        response: { 200: greetingResponseSchema },
+      },
+      config: { invalidRequestMessage: 'The greeting query is invalid.' },
+    },
+    async (request) => ({
+      message: request.query.name
+        ? `Hello, ${request.query.name}.`
         : 'Hello from Fastify.',
-    };
-  });
+    }),
+  );
 };

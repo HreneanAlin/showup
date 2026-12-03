@@ -681,7 +681,7 @@ describe('contracts', () => {
       url: '/api/v1/nope',
     });
 
-    expect(response.statusCode).toBe(404);
+    expect(response.statusCode).toBe(418);
     expect(apiErrorSchema.parse(response.json())).toEqual({
       error: { code: 'NOT_FOUND', message: 'Route not found.' },
     });

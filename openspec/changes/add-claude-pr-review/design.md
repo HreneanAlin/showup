@@ -46,6 +46,7 @@
 - [Token expires in December 2027 or is revoked] → The job fails with an auth error, but merging is unaffected because the review is advisory. The README documents how to regenerate the token and update the secret.
 - [Repository moves to an organization, so `repository_owner` is the organization] → The gate would skip every run, which fails safe. Switch to a hard-coded login if that happens.
 - [The owner's own pull request includes a prompt injection in changed files] → Claude has only comment tools and read-only contents, so the worst outcome is a misleading comment.
+- [The action refuses to run while the workflow file on the pull request differs from `main`] → This is a safeguard in `claude-code-action`. It means the pull request that adds or changes this workflow never gets a review, and the first live review happens on the next owner pull request after merge (task 2.2). Changes to this workflow are therefore effectively unreviewed by Claude.
 - [The skip-path cannot be exercised with a second real account] → Verify it by temporarily pointing the gate at a non-matching login on a throwaway pull request and confirming the job reports "skipped" with no comments (see tasks).
 
 ## Migration Plan

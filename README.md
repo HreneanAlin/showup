@@ -1,6 +1,7 @@
-# Next + Fastify Turborepo
+# showup
 
-A pnpm workspace monorepo with a Next.js web app and a Fastify API.
+`showup` is a Local Event Network: an event-first social app. This repository is a pnpm
+workspace monorepo with a Next.js web app and a Fastify API.
 
 ## Requirements
 

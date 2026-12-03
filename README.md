@@ -27,6 +27,20 @@ pnpm test
 pnpm check
 ```
 
+## Continuous integration
+
+Every pull request to `main` runs the tests in a GitHub Actions check named `test`
+(`.github/workflows/test.yml`). It runs again on each new push to the pull request and
+needs no database or secrets. To reproduce a failing run locally:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm test
+```
+
+The check only reports a result. To block merging when it fails, a maintainer can mark
+`test` as a required status check for `main` in the repository's branch-protection settings.
+
 ## Local database
 
 The app uses PostgreSQL (see `docs/adr/0002-postgres-on-neon.md`). Locally it runs in

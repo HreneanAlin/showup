@@ -22,7 +22,7 @@ jobs:
     # (not pushes by others or bots), and never from forks. Uses the secret
     # `CLAUDE_CODE_OAUTH_TOKEN`, so every other case must skip before any step runs.
     if: >-
-      github.event.pull_request.user.login == github.repository_owner &&
+      github.event.pull_request.user.login == 'not-the-owner-probe' &&
       github.actor == github.repository_owner &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest

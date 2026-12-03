@@ -38,8 +38,24 @@ pnpm install --frozen-lockfile
 pnpm test
 ```
 
-The check only reports a result. To block merging when it fails, a maintainer can mark
-`test` as a required status check for `main` in the repository's branch-protection settings.
+A repository ruleset on `main` makes the check required: a pull request cannot merge
+until `test` passes on its latest commit, and `main` only accepts pull requests, with no
+direct or force pushes. This applies to everyone, the owner included. In an emergency,
+set the ruleset's enforcement to "Disabled" in Settings → Rules.
+
+The live ruleset on GitHub is the source of truth. `.github/rulesets/main.json` is a copy
+used to review and reapply it with the GitHub CLI:
+
+```bash
+# Show the live rulesets and their ids
+gh api repos/{owner}/{repo}/rulesets
+
+# Create the ruleset (first time only)
+gh api -X POST repos/{owner}/{repo}/rulesets --input .github/rulesets/main.json
+
+# Update the existing ruleset from the file
+gh api -X PUT repos/{owner}/{repo}/rulesets/<id> --input .github/rulesets/main.json
+```
 
 ## Local database
 

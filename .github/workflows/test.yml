@@ -13,6 +13,8 @@ concurrency:
 
 jobs:
   test:
+    # The `main` ruleset (.github/rulesets/main.json) requires this check by name.
+    # Renaming it blocks every pull request until the ruleset is updated to match.
     name: test
     runs-on: ubuntu-latest
     steps:

@@ -1,0 +1,18 @@
+# Tasks
+
+## 1. Review workflow
+
+- [x] 1.1 Check the latest major version of `anthropics/claude-code-action` and its current input names (`claude_code_oauth_token`, `prompt`, `claude_args`) in its README. Verify by recording the chosen tag in the workflow.
+- [x] 1.2 Create `.github/workflows/claude-review.yml` as described in design.md: `pull_request` to `main` (types `opened`, `synchronize`, `reopened`, `ready_for_review`), the owner/actor/same-repo job `if`, least-privilege permissions, per-pull-request concurrency, checkout with `fetch-depth: 1`, and the action with the `CLAUDE_CODE_OAUTH_TOKEN` secret, the review prompt and the comment-only allowed tools. Verify that `pnpm exec prettier --check .github/workflows/claude-review.yml` passes and that `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest -color .github/workflows/claude-review.yml` reports no errors.
+- [x] 1.3 Confirm `.github/rulesets/main.json` and `.github/workflows/test.yml` are unchanged. Verify that `git diff --stat main -- .github/rulesets .github/workflows/test.yml` is empty.
+- [x] 1.4 Update the README "Continuous integration" section: Claude reviews the owner's pull requests to `main` (author, pusher and same-repo rules), the review is advisory and not required to merge, and how to rotate the token (`claude setup-token`, then `gh secret set CLAUDE_CODE_OAUTH_TOKEN`, and revoke the old one at claude.ai/settings/claude-code). Verify that `pnpm exec prettier --check README.md` passes.
+
+## 2. End-to-end check on GitHub
+
+- [ ] 2.1 With the user's go-ahead, push a branch with this change and open a pull request to `main` as the owner. Verify that `gh pr checks` shows `claude-review` succeeding, and that the pull request has a summary comment from the Claude app (`gh pr view --comments`). This covers "Owner opens a pull request".
+- [ ] 2.2 Push another commit to the same pull request. Verify that a new `claude-review` run starts for the new head SHA (`gh run list --workflow claude-review.yml`) and posts an updated review. This covers "Owner pushes new commits".
+- [ ] 2.3 On a throwaway branch, temporarily change the gate's login comparison to a login that doesn't match, and open a pull request. Verify that the `claude-review` job reports `skipped`, that no Claude comments appear, and that `gh pr view --json mergeStateStatus` becomes `CLEAN` once `test` passes. Close the pull request without merging and delete the branch. This covers the "Another user opens a pull request" and "Review fails or is skipped" scenarios. The fork and other-pusher scenarios share the same job `if` and are covered by inspecting it.
+
+## Workflow follow-up
+
+- Archive the change in the pull request from 2.1 before it merges, so the spec update lands with the workflow.

@@ -57,6 +57,24 @@ gh api -X POST repos/{owner}/{repo}/rulesets --input .github/rulesets/main.json
 gh api -X PUT repos/{owner}/{repo}/rulesets/<id> --input .github/rulesets/main.json
 ```
 
+### Claude review
+
+The `claude-review` check (`.github/workflows/claude-review.yml`) asks Claude to review
+pull requests to `main` against `CLAUDE.md`, `AGENTS.md` and the OpenSpec change being
+implemented. It leaves inline comments and one summary comment, and runs again on each
+new push. It only runs when the repository owner opened the pull request **and**
+triggered the run, from a branch in this repository. Pull requests from other users,
+forks, or pushes by anyone else skip it, and the job shows as skipped.
+
+The review is advisory: it is not in the `main` ruleset, so a failed or skipped review
+never blocks merging.
+
+It authenticates with the `CLAUDE_CODE_OAUTH_TOKEN` repository secret, a one-year token
+tied to the owner's Claude subscription (the Claude GitHub App must also be installed on
+the repository). To rotate it, run `claude setup-token` in a terminal, store the new token
+with `gh secret set CLAUDE_CODE_OAUTH_TOKEN` (paste it at the prompt), then revoke the old
+one at https://claude.ai/settings/claude-code.
+
 ## Local database
 
 The app uses PostgreSQL (see `docs/adr/0002-postgres-on-neon.md`). Locally it runs in

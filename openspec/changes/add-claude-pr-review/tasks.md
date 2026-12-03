@@ -11,6 +11,8 @@
 
 - [x] 2.1 With the user's go-ahead, push a branch with this change and open a pull request to `main` as the owner. Verify that the `claude-review` job runs instead of being skipped (the owner gate lets it through). The action itself skips posting on this pull request by design: it refuses to run until the workflow file on the pull request is identical to the one on `main`, and its log says so ("Workflow validation failed … this is normal").
 - [ ] 2.2 After this change merges, open the next pull request to `main` as the owner. Verify that `gh pr checks` shows `claude-review` succeeding and that the Claude app posts a summary comment (`gh pr view --comments`). Then push another commit and verify that a new run starts for the new head SHA (`gh run list --workflow claude-review.yml`) and posts an updated review. This covers "Owner opens a pull request" and "Owner pushes new commits".
+  - First review: verified on pull request #6 (`claude-review` passed, and the Claude app posted a summary comment).
+  - Re-review after a push: verified on the archive pull request, whose second commit is the push.
 - [x] 2.3 On a throwaway branch, temporarily change the gate's login comparison to a login that doesn't match, and open a pull request. Verify that the `claude-review` job reports `skipped`, that no Claude comments appear, and that `gh pr view --json mergeStateStatus` becomes `CLEAN` once `test` passes. Close the pull request without merging and delete the branch. This covers the "Another user opens a pull request" and "Review fails or is skipped" scenarios. The fork and other-pusher scenarios share the same job `if` and are covered by inspecting it.
 
 ## Workflow follow-up

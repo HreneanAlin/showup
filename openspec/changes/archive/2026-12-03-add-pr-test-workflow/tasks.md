@@ -17,4 +17,4 @@
 ## Workflow follow-up
 
 - Optionally make the `test` check required for `main` in GitHub branch-protection settings (outside the repository).
-- Archive the change after the pull request is merged.
+- Archive the change in the same pull request, before it merges, so the spec update and the workflow land together.

@@ -2,7 +2,8 @@ schema: spec-driven
 
 context: |
   Stack: pnpm + Turborepo monorepo. apps/web is Next.js 16 / React 19; apps/api is Fastify 5 with Zod
-  validation; packages/database is Drizzle ORM on SQLite (better-sqlite3). Node 22+.
+  validation; packages/database is Drizzle ORM on PostgreSQL: Docker locally (compose.yaml),
+  in-memory PGlite in tests, Neon when deployed (docs/adr/0002). Node 22+.
   All public API routes are versioned under /api/v1 and return { error: { code, message } } on failure.
   Each capability maps to one Fastify plugin in apps/api/src/routes/<capability>.ts.
   Use the domain language in GLOSSARY.md and respect the decisions in docs/adr/.

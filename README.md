@@ -29,13 +29,30 @@ pnpm check
 
 ## Local database
 
-Copy `apps/api/.env.example` to a local `.env` file and choose a `DATABASE_URL`
-SQLite path. Generate migrations with `pnpm db:generate` and apply them with:
+The app uses PostgreSQL (see `docs/adr/0002-postgres-on-neon.md`). Locally it runs in
+Docker, so start Docker first. Tests use an in-memory database and don't need it.
 
 ```bash
-DATABASE_URL=./data/local-event-network.db pnpm db:migrate
+pnpm db:up        # start Postgres 17 from compose.yaml and wait until it is healthy
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/local_event_network pnpm db:migrate
+pnpm dev          # the API also applies pending migrations when it starts
 ```
 
-For a clean demo database, stop the apps and remove only the configured SQLite
-database file (plus its `-wal` and `-shm` sidecars), then run the migration
-command again.
+`apps/api/.env.example` lists the API settings; copy it to `apps/api/.env` to change them.
+Outside production the API defaults to the Docker database above.
+
+Other database commands:
+
+- `pnpm db:down` stops the database and keeps its data.
+- `pnpm db:reset` deletes all local data and starts an empty database; run `pnpm db:migrate`
+  again afterwards.
+- `pnpm db:generate` generates a migration after you edit `packages/database/src/schema.ts`.
+- If port 5432 is taken, start it with `POSTGRES_PORT=5433 pnpm db:up` and use that port
+  in `DATABASE_URL`.
+
+### Deployed database (Neon)
+
+In production `DATABASE_URL` is required. Create a Neon project on Postgres 17 and set the
+API host's `DATABASE_URL` to the project's **direct** (not pooled) connection string, which
+includes `sslmode=require`. The API applies migrations when it starts. Keep the string in
+the host's secret settings, never in the repository.

@@ -2,16 +2,13 @@ import { randomUUID } from 'crypto';
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  createDatabase,
-  runMigrations,
-  type DatabaseClient,
-} from '@repo/database';
+import { closeDatabase, type DatabaseClient } from '@repo/database';
 import {
   administrators,
   adminSessions,
   communities,
 } from '@repo/database/schema';
+import { createTestDatabaseFactory } from '@repo/database/testing';
 
 import {
   adminLoginResponseSchema,
@@ -25,29 +22,38 @@ import { apiErrorSchema } from '@repo/contracts/errors';
 import { greetingResponseSchema } from '@repo/contracts/greeting';
 
 import { buildApp } from './app.js';
+import { LOCAL_DATABASE_URL, loadConfig } from './config.js';
 import { hashPassword, hashToken, SESSION_TTL_MS } from './auth/session.js';
 import { isUniqueViolation } from './routes/communities.js';
 
+/** Opens a fresh, migrated in-memory database (a copy of one migrated once per file). */
+const openTestDatabase = await createTestDatabaseFactory();
+
 const apps: ReturnType<typeof buildApp>[] = [];
+/** Every in-memory test database, closed after the apps that use it. */
+const databases: DatabaseClient[] = [];
 
 afterEach(async () => {
   vi.useRealTimers();
   await Promise.all(apps.splice(0).map((app) => app.close()));
+  await Promise.all(databases.splice(0).map((db) => closeDatabase(db)));
 });
 
 const ADMIN = { email: 'admin@example.com', password: 'admin-secret-1234' };
 const SESSION_COOKIE = 'admin_session';
 
+/** An app on its own in-memory database, or on one the test has already seeded. */
 function createApp(
   nodeEnv: 'test' | 'production' = 'test',
-  db?: DatabaseClient,
+  db: DatabaseClient = track(openTestDatabase()),
 ) {
   const app = buildApp(
     {
       NODE_ENV: nodeEnv,
       PORT: 3001,
       CORS_ORIGIN: 'http://localhost:3000',
-      DATABASE_URL: ':memory:',
+      // Unused: every test app gets an in-memory database injected.
+      DATABASE_URL: 'postgres://unused.invalid/test',
       ADMIN_EMAIL: ADMIN.email,
       ADMIN_PASSWORD: ADMIN.password,
     },
@@ -371,11 +377,14 @@ describe('community administration', () => {
   });
 });
 
+function track(db: DatabaseClient) {
+  databases.push(db);
+  return db;
+}
+
 /** A migrated in-memory database the test can seed before the app starts. */
 function createMigratedDatabase() {
-  const db = createDatabase(':memory:');
-  runMigrations(db);
-  return db;
+  return track(openTestDatabase());
 }
 
 async function insertSession(
@@ -681,7 +690,9 @@ describe('contracts', () => {
   it('hides internal details of unexpected errors and bad responses', async () => {
     const app = createApp();
     app.get('/test/throws', async () => {
-      throw new Error('connection string sqlite:///secret.db');
+      throw new Error(
+        'connect failed: postgres://admin:secret@db.example.com/app',
+      );
     });
     app.get(
       '/test/bad-response',
@@ -696,7 +707,47 @@ describe('contracts', () => {
         error: { code: 'INTERNAL_ERROR', message: 'Something went wrong.' },
       });
       expect(response.body).not.toContain('secret');
+      expect(response.body).not.toContain('postgres://');
       expect(response.body).not.toContain('schema');
     }
+  });
+});
+
+describe('configuration', () => {
+  const NEON_URL =
+    'postgresql://app:s3cr3t-pw@ep-example.eu-central-1.aws.neon.tech/app?sslmode=require';
+  const production = {
+    NODE_ENV: 'production',
+    CORS_ORIGIN: 'https://example.com',
+  };
+
+  it('uses the local Docker database outside production', () => {
+    expect(loadConfig({ NODE_ENV: 'development' }).DATABASE_URL).toBe(
+      LOCAL_DATABASE_URL,
+    );
+  });
+
+  it('accepts a Postgres connection string in production', () => {
+    expect(
+      loadConfig({ ...production, DATABASE_URL: NEON_URL }).DATABASE_URL,
+    ).toBe(NEON_URL);
+  });
+
+  it('refuses to start in production without DATABASE_URL', () => {
+    expect(() => loadConfig(production)).toThrow(
+      'DATABASE_URL is required outside development',
+    );
+  });
+
+  it('rejects a non-Postgres DATABASE_URL without echoing it', () => {
+    const sqlitePath = './data/s3cr3t-pw.db';
+    let message = '';
+    try {
+      loadConfig({ ...production, DATABASE_URL: sqlitePath });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/^Invalid API configuration/);
+    expect(message).not.toContain('s3cr3t-pw');
   });
 });

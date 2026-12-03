@@ -13,7 +13,7 @@ Discovery reads published event data and member home-community access but delibe
 ## Decisions
 
 - Query by event community, status, and canonical start instant with indexes supporting chronological browse.
-- Use parameterized case-insensitive substring matching for title search, chosen over SQLite FTS for the requested basic matching behavior.
+- Use parameterized case-insensitive substring matching for title search (`ILIKE` with escaped wildcards), chosen over Postgres full-text search for the requested basic matching behavior.
 - Keep upcoming and history endpoints distinct so lifecycle inclusion rules are explicit.
 
 ## Risks / Trade-offs

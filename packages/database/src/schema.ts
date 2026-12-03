@@ -1,46 +1,46 @@
 import { sql } from 'drizzle-orm';
-import {
-  integer,
-  sqliteTable,
-  text,
-  uniqueIndex,
-} from 'drizzle-orm/sqlite-core';
+import { pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
-export const applicationMetadata = sqliteTable('application_metadata', {
+/** Every timestamp is an absolute instant, stored with time zone and read as a `Date`. */
+function instant(name: string) {
+  return timestamp(name, { withTimezone: true, mode: 'date' });
+}
+
+export const applicationMetadata = pgTable('application_metadata', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
-  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+  createdAt: instant('created_at').notNull(),
 });
 
-export const communities = sqliteTable(
+export const communities = pgTable(
   'communities',
   {
     id: text('id').primaryKey(),
     name: text('name').notNull().unique(),
     timeZone: text('time_zone').notNull(),
-    createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
-    updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
+    createdAt: instant('created_at').notNull(),
+    updatedAt: instant('updated_at').notNull(),
   },
   (table) => [
-    // Case-insensitive uniqueness backstop. SQLite's lower() folds ASCII only, so the API
-    // also compares Unicode-lowercased names before writing.
+    // Case-insensitive uniqueness backstop. The API compares Unicode-lowercased names in JS
+    // first, so behavior doesn't depend on the database collation.
     uniqueIndex('communities_name_lower_unique').on(sql`lower(${table.name})`),
   ],
 );
 
-export const administrators = sqliteTable('administrators', {
+export const administrators = pgTable('administrators', {
   id: text('id').primaryKey(),
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
-  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+  createdAt: instant('created_at').notNull(),
 });
 
-export const adminSessions = sqliteTable('admin_sessions', {
+export const adminSessions = pgTable('admin_sessions', {
   id: text('id').primaryKey(),
   administratorId: text('administrator_id')
     .notNull()
     .references(() => administrators.id),
   tokenHash: text('token_hash').notNull().unique(),
-  expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
-  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+  expiresAt: instant('expires_at').notNull(),
+  createdAt: instant('created_at').notNull(),
 });

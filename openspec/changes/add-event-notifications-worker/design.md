@@ -2,7 +2,7 @@
 
 ## Context
 
-The API must not wait for notification delivery. A separately deployable local worker shares the SQLite database and runs on a five-minute polling interval.
+The API must not wait for notification delivery. A separately deployable worker shares the Postgres database and runs on a five-minute polling interval.
 
 ## Goals / Non-Goals
 
@@ -19,7 +19,7 @@ The API must not wait for notification delivery. A separately deployable local w
 
 ## Risks / Trade-offs
 
-- [Two processes sharing SQLite] → use short transactions, busy timeout/retry handling, and document single-host local-demo limitation.
+- [Two processes claiming the same due work] → claim rows with `SELECT ... FOR UPDATE SKIP LOCKED` in short transactions so each notification is sent once.
 - [Worker downtime] → due work remains durable and is processed at next poll; timing is approximate by design.
 - [Duplicate processing after crash] → idempotency key uniqueness protects visible/email delivery.
 

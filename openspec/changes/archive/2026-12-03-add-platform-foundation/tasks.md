@@ -10,8 +10,8 @@
 ## 2. Persistence baseline
 
 - [x] 2.1 Implement the database factory and Drizzle migration configuration for a server-only SQLite file and verify migrations apply to a fresh temporary database.
-- [ ] 2.2 Create the initial schema/migration bookkeeping and verify the migration status reports no pending migration after application.
-- [ ] 2.3 Document local database setup and reset commands and verify each documented command runs in a clean checkout.
+- [x] 2.2 Create the initial schema/migration bookkeeping and verify the migration status reports no pending migration after application.
+- [x] 2.3 Document local database setup and reset commands and verify each documented command runs in a clean checkout.
 
 ## 3. API and test conventions
 
@@ -21,7 +21,7 @@
 
 ## 4. Integration verification
 
-- [ ] 4.1 Run formatting, lint, typecheck, tests, and build across the workspace and verify `pnpm check` succeeds.
+- [x] 4.1 Run formatting, lint, typecheck, tests, and build across the workspace and verify `pnpm check` succeeds.
 
 ## Workflow follow-up
 

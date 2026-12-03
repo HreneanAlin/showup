@@ -9,6 +9,7 @@ import {
 } from 'fastify-type-provider-zod';
 
 import {
+  closeDatabase,
   createDatabase,
   runMigrations,
   type DatabaseClient,
@@ -23,13 +24,15 @@ import { communityRoutes } from './routes/communities.js';
 import { healthRoutes } from './routes/health.js';
 
 /**
- * @param db Injected by tests that need to seed or inspect the database; defaults to a
- *   client for `config.DATABASE_URL`.
+ * @param injectedDb Injected by tests (an in-memory PGlite database) that need to seed or
+ *   inspect it; the caller then owns closing it. Defaults to a pool for `config.DATABASE_URL`,
+ *   which the app closes when it closes.
  */
 export function buildApp(
   config: ApiConfig = loadConfig(),
-  db: DatabaseClient = createDatabase(config.DATABASE_URL),
+  injectedDb?: DatabaseClient,
 ) {
+  const db = injectedDb ?? createDatabase(config.DATABASE_URL);
   const app = Fastify({ logger: true });
   // Routes declare @repo/contracts Zod schemas: requests are validated (and normalized) by
   // them, and success responses are encoded through them, so unlisted fields never leave.
@@ -47,7 +50,7 @@ export function buildApp(
 
   // Apply migrations and bootstrap the initial administrator from validated server configuration.
   app.addHook('onReady', async () => {
-    runMigrations(db);
+    await runMigrations(db);
     await deleteExpiredSessions(db);
 
     if (config.ADMIN_EMAIL && config.ADMIN_PASSWORD) {
@@ -67,6 +70,12 @@ export function buildApp(
       }
     }
   });
+
+  if (!injectedDb) {
+    app.addHook('onClose', async () => {
+      await closeDatabase(db);
+    });
+  }
 
   // One plugin per OpenSpec capability. Add new capabilities as `routes/<capability>.ts`.
   app.register(healthRoutes);

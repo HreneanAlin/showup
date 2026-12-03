@@ -19,10 +19,13 @@ import { communities } from '@repo/database/schema';
 import { createRequireAdmin } from '../auth/session.js';
 import { sendApiError } from '../errors.js';
 
+/** Postgres SQLSTATE for a unique constraint violation, reported by both `pg` and PGlite. */
+const UNIQUE_VIOLATION = '23505';
+
 export function isUniqueViolation(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
   const { code, cause } = error as { code?: unknown; cause?: unknown };
-  return code === 'SQLITE_CONSTRAINT_UNIQUE' || isUniqueViolation(cause);
+  return code === UNIQUE_VIOLATION || isUniqueViolation(cause);
 }
 
 function sendNameConflict(reply: FastifyReply) {
@@ -40,8 +43,9 @@ export const communityRoutes: FastifyPluginAsyncZod<{
   const requireAdmin = createRequireAdmin(db);
 
   /**
-   * Whether another community already uses this name, ignoring case. Compared in JS because
-   * SQLite's lower() only folds ASCII; the `communities_name_lower_unique` index is a backstop.
+   * Whether another community already uses this name, ignoring case. Compared in JS with the
+   * contract's `communityNameKey` so the rule doesn't depend on the database's collation;
+   * the `communities_name_lower_unique` index is a backstop.
    */
   async function nameIsTaken(name: string, exceptId?: string) {
     const key = communityNameKey(name);

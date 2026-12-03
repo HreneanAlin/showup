@@ -8,8 +8,13 @@
     "lint": { "dependsOn": ["^lint"] },
     "typecheck": { "dependsOn": ["^build"] },
     "test": { "dependsOn": ["^build"], "outputs": ["coverage/**"] },
-    "db:generate": { "cache": false },
-    "db:migrate": { "cache": false },
+    "db:generate": { "cache": false, "passThroughEnv": ["DATABASE_URL"] },
+    "db:migrate": { "cache": false, "passThroughEnv": ["DATABASE_URL"] },
+    "db:studio": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["DATABASE_URL"]
+    },
     "dev": { "dependsOn": ["^build"], "cache": false, "persistent": true }
   }
 }

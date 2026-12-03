@@ -1,0 +1,22 @@
+# Local development database only. Tests use an in-process PGlite database and need no Docker;
+# deployed environments point DATABASE_URL at Neon (see docs/adr/0002-postgres-on-neon.md).
+# The credentials below are local, non-secret defaults that match apps/api/.env.example.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: local_event_network
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d local_event_network']
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  db-data:

@@ -3,7 +3,7 @@
 ## 1. RSVP persistence and transaction policy
 
 - [ ] 1.1 Add RSVP schema/migration with a unique event/member constraint and state index; verify migration applies after event lifecycle.
-- [ ] 1.2 Implement a short SQLite write transaction for RSVP transitions and capacity counting; verify concurrent final-place integration tests produce exactly one Going RSVP.
+- [ ] 1.2 Implement a short Postgres transaction that locks the event row (`SELECT ... FOR UPDATE`) for RSVP transitions and capacity counting; verify concurrent final-place integration tests produce exactly one Going RSVP.
 - [ ] 1.3 Add publication-time host Going RSVP creation in the event lifecycle transaction; verify capacity one publishes as full.
 
 ## 2. RSVP API

@@ -14,14 +14,15 @@ pnpm + Turborepo monorepo:
 
 ## Commands
 
-| Task                                           | Command                                                      |
-| ---------------------------------------------- | ------------------------------------------------------------ |
-| Run everything                                 | `pnpm dev`                                                   |
-| API tests only                                 | `pnpm --filter @repo/api test`                               |
-| Typecheck one workspace                        | `pnpm --filter @repo/web typecheck`                          |
-| Generate a migration after editing `schema.ts` | `pnpm db:generate`                                           |
-| Apply migrations                               | `DATABASE_URL=./data/local-event-network.db pnpm db:migrate` |
-| **Definition of done**                         | `pnpm check` (lint + typecheck + test + build)               |
+| Task                                           | Command                                                                                        |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Run everything                                 | `pnpm dev`                                                                                     |
+| API tests only                                 | `pnpm --filter @repo/api test`                                                                 |
+| Typecheck one workspace                        | `pnpm --filter @repo/web typecheck`                                                            |
+| Generate a migration after editing `schema.ts` | `pnpm db:generate`                                                                             |
+| Start local Postgres (Docker)                  | `pnpm db:up`                                                                                   |
+| Apply migrations                               | `DATABASE_URL=postgres://postgres:postgres@localhost:5432/local_event_network pnpm db:migrate` |
+| **Definition of done**                         | `pnpm check` (lint + typecheck + test + build)                                                 |
 
 Prefer the filtered command while iterating; run `pnpm check` before saying a change is done.
 

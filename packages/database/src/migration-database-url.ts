@@ -42,7 +42,15 @@ export function loadMigrationDatabaseUrl(
   return resolveMigrationDatabaseUrl([shell, ...fileEnvs]);
 }
 
-/** The host of a connection string, safe to log (never the credentials). */
+/**
+ * The host of a connection string, safe to log (never the credentials). Throws a clear error
+ * for a malformed URL, without echoing it (it may contain a password).
+ */
 export function databaseHost(url: string): string {
+  if (!URL.canParse(url)) {
+    throw new Error(
+      'The migration database URL (DATABASE_URL or DATABASE_URL_UNPOOLED) is not a valid connection string.',
+    );
+  }
   return new URL(url).host;
 }

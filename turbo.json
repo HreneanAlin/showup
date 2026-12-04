@@ -14,7 +14,11 @@
     },
     "db:migrate": {
       "cache": false,
-      "passThroughEnv": ["DATABASE_URL", "DATABASE_URL_UNPOOLED"]
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "DATABASE_URL_UNPOOLED",
+        "ALLOW_REMOTE_MIGRATE"
+      ]
     },
     "db:studio": {
       "cache": false,

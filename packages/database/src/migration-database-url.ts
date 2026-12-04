@@ -4,6 +4,14 @@ import { parseEnv } from 'node:util';
 
 type Env = Record<string, string | undefined>;
 
+/** Where a migration URL came from: set in the shell, or read from an env file. */
+export type MigrationTarget = {
+  url: string;
+  source: 'shell' | 'env-file';
+  /** The Neon branch the env file was pulled from (`NEON_BRANCH`), when it says. */
+  neonBranch?: string;
+};
+
 /**
  * Picks the connection string for migrations and drizzle-kit. Sources are checked in order
  * (the shell first, then each env file), and the first source that sets either variable
@@ -22,16 +30,19 @@ export function resolveMigrationDatabaseUrl(
 }
 
 /**
- * Resolves the migration URL from the shell, then the repo-root .env.local that
+ * Resolves the migration target from the shell, then the repo-root .env.local that
  * `neon deploy` / `neon checkout` write, then this package's .env. Reads the files without
  * touching `process.env`.
  *
  * @param packageDir The `packages/database` directory.
  */
-export function loadMigrationDatabaseUrl(
+export function loadMigrationTarget(
   packageDir: string,
   shell: Env = process.env,
-): string | undefined {
+): MigrationTarget | undefined {
+  const fromShell = resolveMigrationDatabaseUrl([shell]);
+  if (fromShell) return { url: fromShell, source: 'shell' };
+
   const files = [
     join(packageDir, '../../.env.local'),
     join(packageDir, '.env'),
@@ -39,7 +50,36 @@ export function loadMigrationDatabaseUrl(
   const fileEnvs = files
     .filter((file) => existsSync(file))
     .map((file) => parseEnv(readFileSync(file, 'utf8')));
-  return resolveMigrationDatabaseUrl([shell, ...fileEnvs]);
+  for (const env of fileEnvs) {
+    const url = resolveMigrationDatabaseUrl([env]);
+    if (url) return { url, source: 'env-file', neonBranch: env.NEON_BRANCH };
+  }
+  return undefined;
+}
+
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * Why `db:migrate` must not run against this target, or undefined when it may. A URL set in the
+ * shell is an explicit choice (CI, the documented Docker command). A remote URL that only came
+ * from an env file, such as the Neon branch that happens to be checked out (possibly the
+ * default/production branch), needs ALLOW_REMOTE_MIGRATE=1, so DDL never reaches it by accident.
+ */
+export function remoteMigrationRefusal(
+  target: MigrationTarget,
+  shell: Env = process.env,
+): string | undefined {
+  if (target.source === 'shell' || shell.ALLOW_REMOTE_MIGRATE === '1') {
+    return undefined;
+  }
+  const host = databaseHost(target.url);
+  if (LOCAL_HOSTNAMES.has(new URL(target.url).hostname)) return undefined;
+  const branch = target.neonBranch ? ` (Neon branch ${target.neonBranch})` : '';
+  return (
+    `Refusing to migrate ${host}${branch}: it comes from an env file, not the shell. ` +
+    'Check the target (`neon checkout` picks it), then rerun with ALLOW_REMOTE_MIGRATE=1, ' +
+    'or set DATABASE_URL in the shell.'
+  );
 }
 
 /**

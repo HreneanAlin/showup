@@ -3,21 +3,28 @@ import { fileURLToPath } from 'node:url';
 import { closeDatabase, createDatabase, runMigrations } from './index.js';
 import {
   databaseHost,
-  loadMigrationDatabaseUrl,
+  loadMigrationTarget,
+  remoteMigrationRefusal,
 } from './migration-database-url.js';
 
-const databaseUrl = loadMigrationDatabaseUrl(
+const target = loadMigrationTarget(
   fileURLToPath(new URL('..', import.meta.url)),
 );
 
-if (!databaseUrl) {
+if (!target) {
   throw new Error(
     'DATABASE_URL (or DATABASE_URL_UNPOOLED) is required to run database migrations.',
   );
 }
 
-console.log(`Applying migrations to ${databaseHost(databaseUrl)}`);
-const db = createDatabase(databaseUrl);
+const refusal = remoteMigrationRefusal(target);
+if (refusal) {
+  console.error(refusal);
+  process.exit(1);
+}
+
+console.log(`Applying migrations to ${databaseHost(target.url)}`);
+const db = createDatabase(target.url);
 try {
   await runMigrations(db);
 } finally {

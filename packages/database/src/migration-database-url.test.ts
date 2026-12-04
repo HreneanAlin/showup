@@ -78,4 +78,11 @@ describe('databaseHost', () => {
   it('returns the host without credentials', () => {
     expect(databaseHost(DIRECT)).toBe('ep-x.neon.tech');
   });
+
+  it('rejects a malformed URL without echoing it', () => {
+    expect(() => databaseHost('not a url:secret')).toThrow(
+      /not a valid connection string/,
+    );
+    expect(() => databaseHost('not a url:secret')).not.toThrow(/secret/);
+  });
 });

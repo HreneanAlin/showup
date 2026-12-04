@@ -23,7 +23,7 @@
 
 ## 4. End-to-end check on GitHub
 
-- [ ] 4.1 With the owner's go-ahead, push a branch with this change and open a pull request to `main`. Verify that no `migrate-production` run starts for the pull request (`gh run list --workflow migrate-production.yml` is empty), that `test` passes, and that the pull request's workflow logs never mention `DATABASE_URL_UNPOOLED` values.
+- [x] 4.1 With the owner's go-ahead, push a branch with this change and open a pull request to `main`. Verify that no `migrate-production` run starts for the pull request (`gh run list --workflow migrate-production.yml` is empty), that `test` passes, and that the pull request's workflow logs never mention `DATABASE_URL_UNPOOLED` values.
 - [ ] 4.2 Try a manual run from the feature branch: `gh workflow run migrate-production.yml --ref <branch>`. Verify the `migrate` job is skipped by its `main`-only guard before any step runs and never reaches the `production` environment (`gh run view`). This covers "Manual run from another branch".
 - [ ] 4.3 After the owner merges the pull request (rebase merge), verify no `migrate-production` run started for the merge commit, since it changes nothing under `packages/database/drizzle/`. This covers "Merge without migration changes".
 - [ ] 4.4 With the owner's go-ahead, start the workflow by hand on `main` (`gh workflow run migrate-production.yml --ref main`) and watch it (`gh run watch`). Verify it succeeds, its log shows `Applying migrations to <neon host>` and no credentials, and the Neon production branch's `drizzle.__drizzle_migrations` has one row per journal entry (check in the Neon console or through the Neon MCP `run_sql`, read-only). This covers "Manual retry".

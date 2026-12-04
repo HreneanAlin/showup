@@ -1,13 +1,26 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import { closeDatabase, createDatabase, runMigrations } from './index.js';
 
-// Migrations need a direct connection; Neon's pooled URL (PgBouncer) can break DDL and
-// advisory locks. `neon env pull` writes the direct one as DATABASE_URL_UNPOOLED.
+// A DATABASE_URL set in the shell is an explicit choice and always wins, so
+// `DATABASE_URL=<local> pnpm db:migrate` never reaches Neon. Only otherwise do we read the env
+// files: the root .env.local that `neon deploy` / `neon checkout` write (loaded first, so it
+// beats this package's .env), then the direct DATABASE_URL_UNPOOLED, because migrations should
+// not go through Neon's pooler.
+const explicitUrl = process.env.DATABASE_URL;
+
+for (const file of ['../../../.env.local', '../.env']) {
+  const path = fileURLToPath(new URL(file, import.meta.url));
+  if (existsSync(path)) process.loadEnvFile(path);
+}
+
 const databaseUrl =
-  process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
+  explicitUrl ?? process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
 
 if (!databaseUrl) {
   throw new Error(
-    'DATABASE_URL_UNPOOLED or DATABASE_URL is required to run database migrations.',
+    'DATABASE_URL (or DATABASE_URL_UNPOOLED in .env.local) is required to run database migrations.',
   );
 }
 

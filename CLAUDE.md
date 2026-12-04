@@ -59,4 +59,6 @@ without doing this.
 - Never put secrets or demo credentials in `apps/web` — everything there ships to the browser.
 - `.env` files are off-limits to Claude; read the matching `.env.example` instead.
 - The Neon branch's `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct) live in the root `.env.local`.
-  The API and `db:migrate` load it after their own `.env`, so it wins; migrations and drizzle-kit use the unpooled URL.
+  While that file exists, `pnpm dev` and `pnpm db:migrate` use the checked-out Neon branch (see `.neon`), not local Docker:
+  the API loads it after `apps/api/.env`, so it wins; migrations and drizzle-kit use the unpooled URL.
+  A `DATABASE_URL` set in the shell always beats both files, so the "Apply migrations" command above still targets Docker.

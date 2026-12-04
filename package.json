@@ -19,6 +19,8 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {
+    "@neon/config": "^1.14.16",
+    "@neon/env": "^2.1.19",
     "prettier": "^3.6.2",
     "turbo": "^2.6.3"
   }

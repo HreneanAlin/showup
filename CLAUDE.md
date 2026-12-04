@@ -22,6 +22,7 @@ pnpm + Turborepo monorepo:
 | Generate a migration after editing `schema.ts` | `pnpm db:generate`                                                                             |
 | Start local Postgres (Docker)                  | `pnpm db:up`                                                                                   |
 | Apply migrations                               | `DATABASE_URL=postgres://postgres:postgres@localhost:5432/local_event_network pnpm db:migrate` |
+| Pull Neon connection strings into `.env.local` | `neon deploy` (applies `neon.ts`, then pulls env; repo is linked via `.neon`)                  |
 | **Definition of done**                         | `pnpm check` (lint + typecheck + test + build)                                                 |
 
 Prefer the filtered command while iterating; run `pnpm check` before saying a change is done.
@@ -57,3 +58,5 @@ without doing this.
 - Admin auth uses opaque session tokens (hashed in `admin_sessions`), not JWTs.
 - Never put secrets or demo credentials in `apps/web` — everything there ships to the browser.
 - `.env` files are off-limits to Claude; read the matching `.env.example` instead.
+- The Neon branch's `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct) live in the root `.env.local`.
+  The API and `db:migrate` load it after their own `.env`, so it wins; migrations and drizzle-kit use the unpooled URL.

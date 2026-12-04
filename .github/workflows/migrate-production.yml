@@ -1,0 +1,49 @@
+name: Migrate production
+
+# Applies pending Drizzle migrations to the production Neon database after a merge to `main`
+# that changes them (`main` only accepts pull requests that passed `test`). Start it by hand
+# with `gh workflow run migrate-production.yml --ref main` to retry. See docs/adr/0003.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - packages/database/drizzle/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One production migration at a time, and never cancel one that has started. The ref is part
+# of the group so a manual run on another branch can't displace a queued run for `main`.
+concurrency:
+  group: migrate-production-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: migrate
+    # Belt and braces with the environment's branch policy: never run off `main`.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The `production` environment only accepts runs from `main` and holds the secret
+    # `DATABASE_URL_UNPOOLED`: Neon's direct connection string (DDL must bypass the pooler).
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+
+      # Reads the pnpm version from `packageManager` in package.json.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Set in the shell, so db:migrate accepts the remote target and logs only its host.
+      - run: pnpm --filter @repo/database db:migrate
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}

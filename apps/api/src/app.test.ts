@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { closeDatabase, type DatabaseClient } from '@repo/database';
@@ -8,7 +8,10 @@ import {
   adminSessions,
   communities,
 } from '@repo/database/schema';
-import { createTestDatabaseFactory } from '@repo/database/testing';
+import {
+  createTestDatabaseFactory,
+  openEmptyTestDatabase,
+} from '@repo/database/testing';
 
 import {
   adminLoginResponseSchema,
@@ -402,6 +405,29 @@ async function insertSession(
   });
   return token;
 }
+
+describe('database migrations', () => {
+  it('refuses to start on a database with pending migrations, without migrating it', async () => {
+    const db = track(openEmptyTestDatabase());
+
+    await expect(createApp('test', db).ready()).rejects.toThrow(
+      /missing \d+ migration\(s\).*pnpm db:migrate/,
+    );
+
+    const tables = await db.execute(
+      sql`select table_name from information_schema.tables where table_schema in ('public', 'drizzle')`,
+    );
+    expect((tables as unknown as { rows: unknown[] }).rows).toEqual([]);
+    const schemas = await db.execute(
+      sql`select schema_name from information_schema.schemata where schema_name = 'drizzle'`,
+    );
+    expect((schemas as unknown as { rows: unknown[] }).rows).toEqual([]);
+  });
+
+  it('starts on a fully migrated database', async () => {
+    await expect(createApp().ready()).resolves.toBeDefined();
+  });
+});
 
 describe('expired session cleanup', () => {
   it('deletes expired sessions on API startup and keeps live ones', async () => {

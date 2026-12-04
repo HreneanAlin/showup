@@ -20,3 +20,4 @@ The deployed app needs a database that is free at our scale and reachable from a
 - `pnpm dev` needs Docker running the local database (`pnpm db:up`). Tests and `pnpm check` don't.
 - Tests run on PGlite rather than a Postgres server, so they can miss server-specific behavior, such as concurrency under load. Behavior that depends on it needs a Docker-backed test.
 - The deployed API uses Neon's direct (unpooled) connection string. It runs as a single instance with a small pool and applies migrations on startup, so migrations never go through Neon's PgBouncer pooler.
+- Superseded in part by ADR 0003: the API no longer applies migrations on startup; a GitHub Actions workflow applies them to production after each merge to `main` that changes them.

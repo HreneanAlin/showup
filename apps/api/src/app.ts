@@ -11,7 +11,7 @@ import {
 import {
   closeDatabase,
   createDatabase,
-  runMigrations,
+  pendingMigrationCount,
   type DatabaseClient,
 } from '@repo/database';
 import { administrators } from '@repo/database/schema';
@@ -48,9 +48,16 @@ export function buildApp(
   // Filled in by the requireAdmin preHandler (see auth/session.ts).
   app.decorateRequest('admin', null);
 
-  // Apply migrations and bootstrap the initial administrator from validated server configuration.
+  // Check the schema is current, then bootstrap the initial administrator from validated server
+  // configuration. The API never migrates: `pnpm db:migrate` does, locally and from the
+  // `migrate-production` workflow in production (docs/adr/0003).
   app.addHook('onReady', async () => {
-    await runMigrations(db);
+    const pending = await pendingMigrationCount(db);
+    if (pending > 0) {
+      throw new Error(
+        `Database is missing ${pending} migration(s). Apply them with pnpm db:migrate before starting the API.`,
+      );
+    }
     await deleteExpiredSessions(db);
 
     if (config.ADMIN_EMAIL && config.ADMIN_PASSWORD) {

@@ -27,3 +27,11 @@ export async function createTestDatabaseFactory(): Promise<
   return () =>
     drizzle({ client: new PGlite({ loadDataDir: dataDir }), schema });
 }
+
+/**
+ * An empty, unmigrated in-memory database, for tests of what happens before migrations run.
+ * Close it with `closeDatabase` when the test is done.
+ */
+export function openEmptyTestDatabase(): DatabaseClient {
+  return drizzle({ client: new PGlite(), schema });
+}

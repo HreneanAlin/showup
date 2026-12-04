@@ -62,3 +62,5 @@ without doing this.
   While that file exists, `pnpm dev` and `pnpm db:migrate` use the checked-out Neon branch (see `.neon`), not local Docker:
   the API loads it after `apps/api/.env`, so it wins; migrations and drizzle-kit use the unpooled URL.
   A `DATABASE_URL` set in the shell always beats both files, so the "Apply migrations" command above still targets Docker.
+  `db:migrate` refuses a non-local URL that only came from an env file (e.g. the checked-out Neon branch, possibly
+  `production`): check the branch, then rerun with `ALLOW_REMOTE_MIGRATE=1`.

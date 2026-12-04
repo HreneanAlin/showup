@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   databaseHost,
-  loadMigrationDatabaseUrl,
+  loadMigrationTarget,
+  remoteMigrationRefusal,
   resolveMigrationDatabaseUrl,
 } from './migration-database-url.js';
 
@@ -39,7 +40,7 @@ describe('resolveMigrationDatabaseUrl', () => {
   });
 });
 
-describe('loadMigrationDatabaseUrl', () => {
+describe('loadMigrationTarget', () => {
   function makeRepo(files: { envLocal?: string; packageEnv?: string }) {
     const root = mkdtempSync(join(tmpdir(), 'migration-url-'));
     const packageDir = join(root, 'packages', 'database');
@@ -52,25 +53,59 @@ describe('loadMigrationDatabaseUrl', () => {
 
   it('uses the root .env.local unpooled URL before the package .env', () => {
     const packageDir = makeRepo({
-      envLocal: `DATABASE_URL=${POOLED}\nDATABASE_URL_UNPOOLED=${DIRECT}\n`,
+      envLocal: `DATABASE_URL=${POOLED}\nDATABASE_URL_UNPOOLED=${DIRECT}\nNEON_BRANCH=production\n`,
       packageEnv: `DATABASE_URL=${LOCAL}\n`,
     });
-    expect(loadMigrationDatabaseUrl(packageDir, {})).toBe(DIRECT);
+    expect(loadMigrationTarget(packageDir, {})).toEqual({
+      url: DIRECT,
+      source: 'env-file',
+      neonBranch: 'production',
+    });
   });
 
   it('uses the shell before either file, and the package .env when alone', () => {
     const packageDir = makeRepo({
       envLocal: `DATABASE_URL_UNPOOLED=${DIRECT}\n`,
     });
-    expect(loadMigrationDatabaseUrl(packageDir, { DATABASE_URL: LOCAL })).toBe(
-      LOCAL,
-    );
+    expect(loadMigrationTarget(packageDir, { DATABASE_URL: LOCAL })).toEqual({
+      url: LOCAL,
+      source: 'shell',
+    });
     expect(
-      loadMigrationDatabaseUrl(
+      loadMigrationTarget(
         makeRepo({ packageEnv: `DATABASE_URL=${LOCAL}\n` }),
         {},
-      ),
+      )?.url,
     ).toBe(LOCAL);
+  });
+});
+
+describe('remoteMigrationRefusal', () => {
+  const fromFile = {
+    url: DIRECT,
+    source: 'env-file',
+    neonBranch: 'production',
+  } as const;
+
+  it('refuses a remote URL from an env file, naming host and branch', () => {
+    const refusal = remoteMigrationRefusal(fromFile, {});
+    expect(refusal).toMatch(/ep-x\.neon\.tech \(Neon branch production\)/);
+    expect(refusal).not.toMatch(/u:p@/);
+  });
+
+  it('allows it with ALLOW_REMOTE_MIGRATE=1', () => {
+    expect(
+      remoteMigrationRefusal(fromFile, { ALLOW_REMOTE_MIGRATE: '1' }),
+    ).toBeUndefined();
+  });
+
+  it('allows a shell URL and a local URL from a file', () => {
+    expect(
+      remoteMigrationRefusal({ url: DIRECT, source: 'shell' }, {}),
+    ).toBeUndefined();
+    expect(
+      remoteMigrationRefusal({ url: LOCAL, source: 'env-file' }, {}),
+    ).toBeUndefined();
   });
 });
 

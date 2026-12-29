@@ -2,7 +2,7 @@
 
 ## 1. Discussion persistence and access
 
-- [ ] 1.1 Add typed event-post, report, review-note, and audit-action schema/migrations; verify migration applies after RSVP tables.
+- [ ] 1.1 Add typed event-post, member-block, report, review-note, and audit-action schema/migrations; verify migration applies after RSVP tables.
 - [ ] 1.2 Implement participant and Going-only visibility policies with block filtering; verify Interested members cannot view host updates and blockers cannot view blocked authors' messages.
 - [ ] 1.3 Implement permanent self-message deletion and completed-discussion closure; verify no restore/update route exists and deleted content is absent from member reads.
 
@@ -17,7 +17,8 @@
 - [ ] 3.1 Implement report creation for event/message/profile targets with fixed reasons and self-report rejection; verify target and reason validation tests.
 - [ ] 3.2 Implement administrator report queue, state transitions, reviewer notes, and immutable audit entries; verify member access is forbidden.
 - [ ] 3.3 Implement administrator content removal and account anonymization actions; verify sessions are revoked and non-identifying history/audit remains.
-- [ ] 3.4 Build member reporting controls and protected administrator review UI; verify each report status is visible only to authorized roles.
+- [ ] 3.4 Implement block/unblock endpoints and controls, and hide blocked members' profiles from the blocker; verify a block affects only the blocking viewer.
+- [ ] 3.5 Build member reporting controls and protected administrator review UI; verify each report status is visible only to authorized roles.
 
 ## 4. Integration verification
 

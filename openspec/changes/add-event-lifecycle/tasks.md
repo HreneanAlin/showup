@@ -10,7 +10,7 @@
 
 - [ ] 2.1 Implement host draft create/read/update and future-only publication endpoints under `/api/v1`; verify drafts remain host-private.
 - [ ] 2.2 Implement host edits, cancellation, and manual completion with material-change outbox records; verify only schedule, venue, capacity, and cancellation emit material events.
-- [ ] 2.3 Implement community-visible event detail access using the shared member access policy; verify cross-community non-commitment access is denied.
+- [ ] 2.3 Implement community-visible event detail access through a new shared member access policy covering the home community and hosted former-community commitments; verify cross-community non-commitment access is denied and a host who moves keeps access until completion or cancellation.
 - [ ] 2.4 Add route/integration tests for lifecycle, community immutability, and record retention; verify Vitest passes.
 
 ## 3. Host web UI

@@ -97,7 +97,7 @@ The venue name together with a street address or meeting-point text supplied by 
 _Avoid_: Map location
 
 **Verified member**:
-An adult member whose email address has been verified through passwordless email sign-in.
+An adult member whose email address has been verified with a one-time code or magic link.
 _Avoid_: Anonymous user, social-login user
 
 **Platform administrator**:

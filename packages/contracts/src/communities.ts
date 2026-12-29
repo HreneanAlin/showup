@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { isoDateTime } from './internal/datetime.js';
 
 export const COMMUNITIES_PATH = '/api/v1/admin/communities';
+/** Public: anyone can see which communities they could join. */
+export const SUPPORTED_COMMUNITIES_PATH = '/api/v1/communities';
 export const communityPath = (id: string) =>
   `${COMMUNITIES_PATH}/${encodeURIComponent(id)}`;
 
@@ -44,6 +46,18 @@ export const communitySchema = z.object({
   updatedAt: isoDateTime,
 });
 export type Community = z.output<typeof communitySchema>;
+
+/** What anyone may know about a community; omits administrative timestamps. */
+export const supportedCommunitySchema = communitySchema.pick({
+  id: true,
+  name: true,
+  timeZone: true,
+});
+export type SupportedCommunity = z.output<typeof supportedCommunitySchema>;
+
+export const listSupportedCommunitiesResponseSchema = z.object({
+  communities: z.array(supportedCommunitySchema),
+});
 
 export const communityParamsSchema = z.object({ id: z.string().min(1) });
 

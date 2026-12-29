@@ -20,6 +20,10 @@
     "./communities": {
       "types": "./dist/communities.d.ts",
       "default": "./dist/communities.js"
+    },
+    "./members": {
+      "types": "./dist/members.d.ts",
+      "default": "./dist/members.js"
     }
   },
   "scripts": {

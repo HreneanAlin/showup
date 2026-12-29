@@ -10,6 +10,8 @@ import {
   createCommunityRequestSchema,
   createCommunityResponseSchema,
   listCommunitiesResponseSchema,
+  listSupportedCommunitiesResponseSchema,
+  SUPPORTED_COMMUNITIES_PATH,
   updateCommunityRequestSchema,
   updateCommunityResponseSchema,
 } from '@repo/contracts/communities';
@@ -56,6 +58,19 @@ export const communityRoutes: FastifyPluginAsyncZod<{
       (row) => row.id !== exceptId && communityNameKey(row.name) === key,
     );
   }
+
+  // Public: a registrant chooses a home community before having a session. The response
+  // schema drops everything but the id, name and time zone.
+  app.get(
+    SUPPORTED_COMMUNITIES_PATH,
+    { schema: { response: { 200: listSupportedCommunitiesResponseSchema } } },
+    async () => ({
+      communities: await db
+        .select()
+        .from(communities)
+        .orderBy(communities.name),
+    }),
+  );
 
   app.get(
     COMMUNITIES_PATH,

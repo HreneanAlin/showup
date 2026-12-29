@@ -127,6 +127,24 @@ Other database commands:
 - If port 5432 is taken, start it with `POSTGRES_PORT=5433 pnpm db:up` and use that port
   in `DATABASE_URL`.
 
+## Member sign-in locally
+
+Members confirm their email with a 6-digit code or a link, then choose a password. After that
+they sign in with the password, or by code or link. Outside production no email is really sent: the API prints each message in the terminal running
+`pnpm dev`, under `--- Development email ---`.
+
+1. Sign in at http://localhost:3000/admin/login and add at least one community. Members
+   must choose one.
+2. Open http://localhost:3000/join, fill in the form and choose a code or a link.
+3. Copy the code into the page, or open the link, from the API's output, and choose a password.
+
+Codes and links work once and expire after 10 minutes. A code allows 5 guesses, and an
+email address can ask for 5 messages every 15 minutes. Ten wrong passwords block password
+sign-in for that address for up to 15 minutes. Passwords are stored as Argon2id hashes.
+
+In production there is no email provider yet, so joining and signing in by email answer
+`503 SERVICE_UNAVAILABLE`; codes and links are never logged there.
+
 ### Deployed database (Neon)
 
 In production `DATABASE_URL` is required. Create a Neon project on Postgres 17 and set the

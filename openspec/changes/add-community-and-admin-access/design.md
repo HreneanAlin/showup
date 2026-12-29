@@ -13,7 +13,7 @@ This change consumes the database foundation and introduces the platform-owned c
 ## Decisions
 
 - Store a unique normalized community name and IANA time-zone identifier; validate the zone against the runtime time-zone database. This permits any admin-added city without losing schedule semantics.
-- Store administrators separately from members with salted password hashes and server-side sessions. A distinct principal prevents member passwordless credentials from implying platform authority.
+- Store administrators separately from members with salted password hashes and server-side sessions. A distinct principal prevents member credentials from implying platform authority.
 - Seed initial demo administrator credentials only through validated server configuration, never client-visible environment variables. This supports local bootstrap while avoiding committed secrets.
 
 ## Risks / Trade-offs

@@ -44,3 +44,7 @@ The system SHALL expose published events only to verified members in the event c
 #### Scenario: Unaffiliated member views an event
 - **WHEN** a verified member outside the event community without a commitment requests the event
 - **THEN** the system does not disclose the event
+
+#### Scenario: Host moves to another community
+- **WHEN** a host changes home community while their published event is neither completed nor cancelled
+- **THEN** the host retains access to that event until it is completed or cancelled

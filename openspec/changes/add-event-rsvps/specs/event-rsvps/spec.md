@@ -44,3 +44,10 @@ The system SHALL allow a host to reduce capacity below current Going attendance,
 #### Scenario: Capacity lowered below attendance
 - **WHEN** the host lowers capacity beneath current Going count
 - **THEN** existing Going RSVPs remain and the event accepts no new Going RSVP
+
+### Requirement: Former-community RSVP commitments
+The system SHALL let a member who changes home community retain access to events they have RSVP'd to in the former community until each is completed or cancelled.
+
+#### Scenario: Member changes community with an active RSVP
+- **WHEN** a member changes home community while Going or Interested in a future former-community event
+- **THEN** the member retains access to that event until it completes or is cancelled

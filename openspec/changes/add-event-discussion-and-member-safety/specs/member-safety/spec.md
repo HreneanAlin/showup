@@ -26,3 +26,10 @@ The system SHALL let administrators remove violating content and fully anonymize
 #### Scenario: Administrator removes account
 - **WHEN** an administrator confirms account removal
 - **THEN** the account's personal identity is anonymized and its active sessions are invalidated
+
+### Requirement: Member block
+The system SHALL let a member block and unblock another member; a block hides the blocked member's profile and discussion messages only from the blocking member.
+
+#### Scenario: Blocked discussion author
+- **WHEN** a member views a discussion after blocking one of its authors
+- **THEN** messages by the blocked author are absent from that member's view and remain visible to others

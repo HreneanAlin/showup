@@ -1,14 +1,42 @@
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+import Link from 'next/link';
 
-export default function Home() {
+import { SignOutButton } from '../components/sign-out-button';
+import { getSignedInMember } from '../lib/member-session';
+
+export default async function Home() {
+  const member = await getSignedInMember();
+
   return (
-    <main>
-      <p className="eyebrow">Turborepo starter</p>
-      <h1>Next.js client, Fastify API.</h1>
-      <p>Start both applications with <code>pnpm dev</code>.</p>
-      <a href={`${apiUrl}/health`} target="_blank" rel="noreferrer">
-        Check API health
-      </a>
+    <main className="page">
+      <p className="eyebrow">showup</p>
+      {member ? (
+        <>
+          <h1>Hi, {member.displayName}</h1>
+          <p>
+            Your home community is <strong>{member.homeCommunity.name}</strong>.
+            Events are coming soon.
+          </p>
+          <div className="actions">
+            <Link className="button" href="/profile">
+              Your profile
+            </Link>
+            <SignOutButton />
+          </div>
+        </>
+      ) : (
+        <>
+          <h1>Meet people at local events</h1>
+          <p>Join your local community to host and attend events near you.</p>
+          <div className="actions">
+            <Link className="button" href="/join">
+              Join
+            </Link>
+            <Link className="button secondary" href="/sign-in">
+              Sign in
+            </Link>
+          </div>
+        </>
+      )}
     </main>
   );
 }

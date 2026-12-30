@@ -3,7 +3,7 @@ import { CategoryArtwork } from '../components/category-artwork';
 import { MemberPage } from '../components/page';
 import { EVENT_CATEGORIES } from '../lib/event-categories';
 import {
-  getSignedInMember,
+  getMemberOrUnknown,
   getSupportedCommunities,
 } from '../lib/member-session';
 
@@ -18,13 +18,13 @@ async function loadCommunities() {
 }
 
 export default async function Home() {
-  const member = await getSignedInMember();
+  const member = await getMemberOrUnknown();
   const communities = await loadCommunities();
 
   return (
     <MemberPage>
       <section className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6 px-gutter pt-8 pb-11">
-        {member ? (
+        {member && member !== 'unknown' ? (
           <>
             <h1 className="min-w-0 flex-[1_1_35rem] text-poster headline">
               Hi, {member.displayName}
@@ -44,10 +44,20 @@ export default async function Home() {
               Meet people at local events
             </h1>
             <div className="flex-[0_1_20rem]">
-              <p className="mb-5 text-lg">
-                Join your local community to host and attend events near you.
-              </p>
-              <ButtonLink href="/join">Join showup</ButtonLink>
+              {member === 'unknown' ? (
+                <p className="text-lg">
+                  We can’t check whether you’re signed in right now. Try again
+                  in a moment.
+                </p>
+              ) : (
+                <>
+                  <p className="mb-5 text-lg">
+                    Join your local community to host and attend events near
+                    you.
+                  </p>
+                  <ButtonLink href="/join">Join showup</ButtonLink>
+                </>
+              )}
             </div>
           </>
         )}

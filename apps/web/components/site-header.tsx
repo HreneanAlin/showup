@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { getHeaderSession } from '../lib/member-session';
+import { getMemberOrUnknown } from '../lib/member-session';
 
 import { ButtonLink } from './button';
 import { SignOutButton } from './sign-out-button';
@@ -8,19 +8,19 @@ import { SignOutButton } from './sign-out-button';
 const NAV_LINK = 'inline-flex min-h-11 items-center font-semibold';
 
 export async function SiteHeader() {
-  const session = await getHeaderSession();
+  const member = await getMemberOrUnknown();
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-3 px-gutter py-4">
       <Link href="/" className="text-3xl no-underline headline">
         showup
       </Link>
-      {session !== 'unknown' && (
+      {member !== 'unknown' && (
         <nav
           aria-label="Main"
           className="flex flex-wrap items-center gap-x-5 gap-y-2"
         >
-          {session === 'signed-in' ? (
+          {member ? (
             <>
               <Link href="/profile" className={NAV_LINK}>
                 Your profile

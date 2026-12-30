@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
-import { SignOutButton } from '../../components/sign-out-button';
+import { Hint } from '../../components/form';
+import { Column, MemberPage } from '../../components/page';
+import { PageTitle } from '../../components/page-title';
 import {
   getSignedInMember,
   getSupportedCommunities,
@@ -19,17 +20,13 @@ export default async function ProfilePage() {
   const communities = await getSupportedCommunities();
 
   return (
-    <main className="page">
-      <nav className="actions">
-        <Link href="/">Home</Link>
-        <SignOutButton />
-      </nav>
-      <h1>Your profile</h1>
-      <p className="hint">
-        Signed in as {member.email}. Only you see this address.
-      </p>
-      <ProfileForm member={member} communities={communities} />
-      <DeleteAccount />
-    </main>
+    <MemberPage>
+      <Column>
+        <PageTitle>Your profile</PageTitle>
+        <Hint>Signed in as {member.email}. Only you see this address.</Hint>
+        <ProfileForm member={member} communities={communities} />
+        <DeleteAccount />
+      </Column>
+    </MemberPage>
   );
 }

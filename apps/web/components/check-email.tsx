@@ -10,6 +10,9 @@ import {
 
 import { dataOrMessage, verifyCode } from '../lib/member-api';
 
+import { Button } from './button';
+import { ErrorText, Field, Form, Input } from './form';
+import { PageTitle } from './page-title';
 import { NewPasswordField } from './new-password-field';
 
 export interface PendingVerification {
@@ -53,7 +56,7 @@ export function CheckEmail({
 
   return (
     <>
-      <h1>Check your email</h1>
+      <PageTitle>Check your email</PageTitle>
       <p>
         {registering ? (
           <>
@@ -70,35 +73,36 @@ export function CheckEmail({
           ' It asks you to choose a password.'}
       </p>
       {method === 'code' && (
-        <form className="form" onSubmit={handleSubmit}>
-          <label htmlFor="code">Code</label>
-          <input
-            id="code"
-            name="code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern={`[0-9]{${VERIFICATION_CODE_LENGTH}}`}
-            maxLength={VERIFICATION_CODE_LENGTH}
-            title={`${VERIFICATION_CODE_LENGTH} digits`}
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-            required
-            autoFocus
-          />
+        <Form onSubmit={handleSubmit}>
+          <Field label="Code" htmlFor="code">
+            <Input
+              id="code"
+              name="code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern={`[0-9]{${VERIFICATION_CODE_LENGTH}}`}
+              maxLength={VERIFICATION_CODE_LENGTH}
+              title={`${VERIFICATION_CODE_LENGTH} digits`}
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              required
+              autoFocus
+            />
+          </Field>
           {registering && (
             <NewPasswordField value={password} onChange={setPassword} />
           )}
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          <button type="submit" disabled={submitting}>
+          {error && <ErrorText role="alert">{error}</ErrorText>}
+          <Button type="submit" disabled={submitting}>
             {submitting ? 'Checking…' : 'Continue'}
-          </button>
-        </form>
+          </Button>
+        </Form>
       )}
-      <button type="button" className="link-button" onClick={onRestart}>
+      <button
+        type="button"
+        className="min-h-11 underline underline-offset-2 hover:text-link-hover"
+        onClick={onRestart}
+      >
         Start again
       </button>
     </>

@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
+import { Column, MemberPage } from '../../components/page';
+import { PageTitle } from '../../components/page-title';
 import {
   getSignedInMember,
   getSupportedCommunities,
@@ -15,15 +17,15 @@ export default async function JoinPage() {
   const communities = await getSupportedCommunities();
 
   return (
-    <main className="page">
+    <MemberPage>
       {communities.length > 0 ? (
         <JoinForm communities={communities} />
       ) : (
-        <>
-          <h1>Join showup</h1>
+        <Column>
+          <PageTitle>Join showup</PageTitle>
           <p>No local communities are open yet. Check back soon.</p>
-        </>
+        </Column>
       )}
-    </main>
+    </MemberPage>
   );
 }

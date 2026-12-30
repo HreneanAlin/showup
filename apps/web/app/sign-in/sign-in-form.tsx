@@ -13,6 +13,9 @@ import {
   CheckEmail,
   type PendingVerification,
 } from '../../components/check-email';
+import { Button } from '../../components/button';
+import { ErrorText, Field, Form, Hint, Input } from '../../components/form';
+import { PageTitle } from '../../components/page-title';
 import { MethodPicker } from '../../components/method-picker';
 import {
   dataOrMessage,
@@ -68,31 +71,33 @@ export function SignInForm() {
 
   return (
     <>
-      <h1>Sign in</h1>
-      <form className="form" onSubmit={handleSubmit}>
-        <label htmlFor="email">Email</label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          required
-        />
+      <PageTitle>Sign in</PageTitle>
+      <Form onSubmit={handleSubmit}>
+        <Field label="Email" htmlFor="email">
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+          />
+        </Field>
         {method === 'password' && (
           <>
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              maxLength={PASSWORD_MAX_LENGTH}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-            />
+            <Field label="Password" htmlFor="password">
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                maxLength={PASSWORD_MAX_LENGTH}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+              />
+            </Field>
           </>
         )}
         <MethodPicker
@@ -101,21 +106,15 @@ export function SignInForm() {
           value={method}
           onChange={setMethod}
         />
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" disabled={submitting}>
+        {error && <ErrorText role="alert">{error}</ErrorText>}
+        <Button type="submit" disabled={submitting}>
           {submitting ? 'One moment…' : 'Continue'}
-        </button>
-      </form>
-      <p className="hint">
-        Forgot your password? Choose a code or link instead.
-      </p>
-      <p className="hint">
+        </Button>
+      </Form>
+      <Hint>Forgot your password? Choose a code or link instead.</Hint>
+      <Hint>
         New here? <Link href="/join">Join showup</Link>
-      </p>
+      </Hint>
     </>
   );
 }

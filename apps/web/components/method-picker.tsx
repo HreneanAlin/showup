@@ -18,12 +18,16 @@ export function MethodPicker<Method extends keyof typeof LABELS>({
   onChange: (method: Method) => void;
 }>) {
   return (
-    <fieldset className="choices">
-      <legend>{legend}</legend>
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1.5 font-semibold">{legend}</legend>
       {methods.map((method) => (
-        <label key={method}>
+        <label
+          key={method}
+          className="flex min-h-12 cursor-pointer items-center gap-3 border-2 border-ink px-3 font-semibold has-checked:bg-ink has-checked:text-white"
+        >
           <input
             type="radio"
+            className="size-5 shrink-0 accent-ink checked:accent-white"
             name="method"
             value={method}
             checked={value === method}

@@ -10,6 +10,17 @@ import {
   type OwnMember,
 } from '@repo/contracts/members';
 
+import { Button } from '../../components/button';
+import {
+  ErrorText,
+  Field,
+  Form,
+  Hint,
+  Input,
+  Select,
+  SuccessText,
+  Textarea,
+} from '../../components/form';
 import { dataOrMessage, updateOwnMember } from '../../lib/member-api';
 
 export function ProfileForm({
@@ -49,56 +60,51 @@ export function ProfileForm({
   }
 
   return (
-    <form className="form" onSubmit={handleSubmit}>
-      <label htmlFor="display-name">Display name</label>
-      <input
-        id="display-name"
-        name="display-name"
-        autoComplete="nickname"
-        maxLength={DISPLAY_NAME_MAX_LENGTH}
-        value={displayName}
-        onChange={(event) => setDisplayName(event.target.value)}
-        required
-      />
-      <label htmlFor="bio">Short bio</label>
-      <textarea
-        id="bio"
-        name="bio"
-        rows={4}
-        maxLength={BIO_MAX_LENGTH}
-        value={bio}
-        onChange={(event) => setBio(event.target.value)}
-      />
-      <label htmlFor="community">Home community</label>
-      <select
-        id="community"
-        name="community"
-        aria-describedby="community-hint"
-        value={homeCommunityId}
-        onChange={(event) => setHomeCommunityId(event.target.value)}
-      >
-        {communities.map((community) => (
-          <option key={community.id} value={community.id}>
-            {community.name}
-          </option>
-        ))}
-      </select>
-      <p id="community-hint" className="hint">
-        Members of your home community can see your name, bio and community.
-      </p>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {saved && (
-        <p className="success" role="status">
-          Profile saved.
-        </p>
-      )}
-      <button type="submit" disabled={saving}>
+    <Form onSubmit={handleSubmit}>
+      <Field label="Display name" htmlFor="display-name">
+        <Input
+          id="display-name"
+          name="display-name"
+          autoComplete="nickname"
+          maxLength={DISPLAY_NAME_MAX_LENGTH}
+          value={displayName}
+          onChange={(event) => setDisplayName(event.target.value)}
+          required
+        />
+      </Field>
+      <Field label="Short bio" htmlFor="bio">
+        <Textarea
+          id="bio"
+          name="bio"
+          rows={4}
+          maxLength={BIO_MAX_LENGTH}
+          value={bio}
+          onChange={(event) => setBio(event.target.value)}
+        />
+      </Field>
+      <Field label="Home community" htmlFor="community">
+        <Select
+          id="community"
+          name="community"
+          aria-describedby="community-hint"
+          value={homeCommunityId}
+          onChange={(event) => setHomeCommunityId(event.target.value)}
+        >
+          {communities.map((community) => (
+            <option key={community.id} value={community.id}>
+              {community.name}
+            </option>
+          ))}
+        </Select>
+        <Hint id="community-hint">
+          Members of your home community can see your name, bio and community.
+        </Hint>
+      </Field>
+      {error && <ErrorText role="alert">{error}</ErrorText>}
+      {saved && <SuccessText role="status">Profile saved.</SuccessText>}
+      <Button type="submit" disabled={saving}>
         {saving ? 'Saving…' : 'Save profile'}
-      </button>
-    </form>
+      </Button>
+    </Form>
   );
 }

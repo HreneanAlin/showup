@@ -3,6 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
+import { Button } from '../../components/button';
+import { ErrorText } from '../../components/form';
 import { dataOrMessage, deleteOwnAccount } from '../../lib/member-api';
 
 export function DeleteAccount() {
@@ -27,44 +29,48 @@ export function DeleteAccount() {
   }
 
   return (
-    <section className="danger-zone" aria-labelledby="delete-account">
-      <h2 id="delete-account">Delete account</h2>
-      <p>
+    <section
+      className="mt-12 border-t-2 border-ink pt-8"
+      aria-labelledby="delete-account"
+    >
+      <h2
+        id="delete-account"
+        className="mb-2 text-2xl font-extrabold font-stretch-condensed"
+      >
+        Delete account
+      </h2>
+      <p className="mb-5">
         This removes your email, name and bio and signs you out everywhere. It
         can’t be undone.
       </p>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText role="alert">{error}</ErrorText>}
       {confirming ? (
-        <div className="actions">
-          <button
+        <div className="flex flex-wrap gap-3">
+          <Button
             type="button"
-            className="danger"
+            variant="danger"
             onClick={handleDelete}
             disabled={deleting}
           >
             {deleting ? 'Deleting…' : 'Yes, delete my account'}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="secondary"
+            variant="secondary"
             onClick={() => setConfirming(false)}
             disabled={deleting}
           >
             Keep my account
-          </button>
+          </Button>
         </div>
       ) : (
-        <button
+        <Button
           type="button"
-          className="secondary"
+          variant="secondary"
           onClick={() => setConfirming(true)}
         >
           Delete account…
-        </button>
+        </Button>
       )}
     </section>
   );

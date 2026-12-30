@@ -34,21 +34,10 @@ export default async function ProtectedAdminLayout({
 
   return (
     <>
-      <header
-        style={{
-          maxWidth: '720px',
-          margin: '1.5rem auto 0',
-          padding: '0 1rem',
-          display: 'flex',
-          justifyContent: 'flex-end',
-          alignItems: 'center',
-          gap: '1rem',
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '0.875rem',
-          color: '#cbd5e1',
-        }}
-      >
-        <span>Signed in as {admin.email}</span>
+      <header className="mx-auto flex max-w-3xl flex-wrap items-center justify-end gap-x-4 gap-y-2 px-gutter pt-5 text-sm">
+        <span className="min-w-0 wrap-anywhere">
+          Signed in as {admin.email}
+        </span>
         <LogoutButton />
       </header>
       {children}

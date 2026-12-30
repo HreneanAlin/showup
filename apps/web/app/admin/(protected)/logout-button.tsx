@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
+import { Button } from '../../../components/button';
 import { logout } from '../../../lib/admin-api';
 
 export function LogoutButton() {
@@ -28,24 +29,18 @@ export function LogoutButton() {
   return (
     <>
       {failed && (
-        <span style={{ color: '#f87171' }}>Could not sign out. Try again.</span>
+        <span role="alert" className="font-semibold text-danger">
+          Could not sign out. Try again.
+        </span>
       )}
-      <button
+      <Button
         type="button"
         onClick={handleLogout}
         disabled={pending}
-        style={{
-          padding: '0.35rem 0.75rem',
-          fontSize: '0.875rem',
-          background: 'transparent',
-          color: '#67e8f9',
-          border: '1px solid #67e8f9',
-          borderRadius: '4px',
-          cursor: 'pointer',
-        }}
+        variant="secondary"
       >
         {pending ? 'Signing out…' : 'Sign out'}
-      </button>
+      </Button>
     </>
   );
 }

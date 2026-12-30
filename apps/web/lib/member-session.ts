@@ -28,15 +28,19 @@ export const getSignedInMember = cache(async (): Promise<OwnMember | null> => {
   throw new Error(`Member session check failed with status ${result.status}.`);
 });
 
-/** For navigation only: `unknown` when the API can't say, so the header never breaks a page. */
-export async function getHeaderSession(): Promise<
-  'signed-in' | 'signed-out' | 'unknown'
+/**
+ * Like `getSignedInMember`, but `'unknown'` when the API can't say. For the header and pages
+ * that are still useful without knowing who is visiting.
+ */
+export async function getMemberOrUnknown(): Promise<
+  OwnMember | null | 'unknown'
 > {
   // Outside the try: Next.js signals dynamic rendering by throwing from here.
   await cookies();
   try {
-    return (await getSignedInMember()) ? 'signed-in' : 'signed-out';
-  } catch {
+    return await getSignedInMember();
+  } catch (error) {
+    console.error('Could not check the member session.', error);
     return 'unknown';
   }
 }

@@ -1,8 +1,11 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, type CSSProperties, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 
+import { Button } from '../../../components/button';
+import { ErrorText, Field, Form, Hint, Input } from '../../../components/form';
+import { PageTitle } from '../../../components/page-title';
 import { login } from '../../../lib/admin-api';
 
 export default function AdminLogin() {
@@ -44,94 +47,39 @@ export default function AdminLogin() {
   }
 
   return (
-    <main style={styles.container}>
-      <h1 style={styles.heading}>Administrator Login</h1>
-      {error && <p style={styles.error}>{error}</p>}
-      <form onSubmit={handleLogin} style={styles.form}>
-        <label style={styles.label} htmlFor="admin-email">
-          Email
-        </label>
-        <input
-          id="admin-email"
-          name="email"
-          type="email"
-          autoComplete="username"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          style={styles.input}
-        />
-        <label style={styles.label} htmlFor="admin-password">
-          Password
-        </label>
-        <input
-          id="admin-password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          style={styles.input}
-        />
-        <button type="submit" style={styles.button} disabled={pending}>
+    <main className="mx-auto max-w-md px-gutter pt-8 pb-16">
+      <PageTitle>Administrator Login</PageTitle>
+      {error && <ErrorText role="alert">{error}</ErrorText>}
+      <Form onSubmit={handleLogin}>
+        <Field label="Email" htmlFor="admin-email">
+          <Input
+            id="admin-email"
+            name="email"
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </Field>
+        <Field label="Password" htmlFor="admin-password">
+          <Input
+            id="admin-password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        </Field>
+        <Button type="submit" disabled={pending}>
           {pending ? 'Signing in…' : 'Sign in'}
-        </button>
-      </form>
-      <p style={styles.hint}>
+        </Button>
+      </Form>
+      <Hint>
         Use the administrator email and password configured for the API.
-      </p>
+      </Hint>
     </main>
   );
 }
-
-const styles: Record<string, CSSProperties> = {
-  container: {
-    maxWidth: '400px',
-    margin: '4rem auto',
-    padding: '0 1rem',
-    fontFamily: 'system-ui, sans-serif',
-  },
-  heading: {
-    fontSize: '1.5rem',
-    marginBottom: '1.5rem',
-    color: '#f8fafc',
-  },
-  form: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.75rem',
-  },
-  label: {
-    fontSize: '0.875rem',
-    color: '#cbd5e1',
-  },
-  input: {
-    padding: '0.5rem',
-    fontSize: '1rem',
-    background: '#1e293b',
-    border: '1px solid #475569',
-    color: '#f8fafc',
-    borderRadius: '4px',
-  },
-  button: {
-    padding: '0.6rem',
-    fontSize: '1rem',
-    background: '#67e8f9',
-    color: '#0f172a',
-    border: 'none',
-    borderRadius: '4px',
-    cursor: 'pointer',
-    fontWeight: '600',
-  },
-  error: {
-    color: '#f87171',
-    fontSize: '0.875rem',
-    margin: 0,
-  },
-  hint: {
-    fontSize: '0.75rem',
-    color: '#94a3b8',
-    marginTop: '1rem',
-  },
-};

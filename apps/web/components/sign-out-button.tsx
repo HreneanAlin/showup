@@ -5,6 +5,9 @@ import { useState } from 'react';
 
 import { dataOrMessage, signOut } from '../lib/member-api';
 
+import { Button } from './button';
+import { ErrorText } from './form';
+
 export function SignOutButton() {
   const router = useRouter();
   const [error, setError] = useState('');
@@ -25,19 +28,15 @@ export function SignOutButton() {
 
   return (
     <>
-      <button
+      <Button
         type="button"
-        className="secondary"
+        variant="secondary"
         onClick={handleSignOut}
         disabled={pending}
       >
         {pending ? 'Signing out…' : 'Sign out'}
-      </button>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      </Button>
+      {error && <ErrorText role="alert">{error}</ErrorText>}
     </>
   );
 }

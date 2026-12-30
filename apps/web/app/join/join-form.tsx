@@ -14,6 +14,17 @@ import {
   CheckEmail,
   type PendingVerification,
 } from '../../components/check-email';
+import { Button } from '../../components/button';
+import {
+  ErrorText,
+  Field,
+  Form,
+  Hint,
+  Input,
+  Select,
+} from '../../components/form';
+import { NameTag } from '../../components/name-tag';
+import { PageTitle } from '../../components/page-title';
 import { MethodPicker } from '../../components/method-picker';
 import { dataOrMessage, register } from '../../lib/member-api';
 
@@ -49,85 +60,98 @@ export function JoinForm({
     }
   }
 
-  if (pending) {
-    return <CheckEmail pending={pending} onRestart={() => setPending(null)} />;
-  }
-
   return (
-    <>
-      <h1>Join showup</h1>
-      <p>Find, host and join events in your local community.</p>
-      <form className="form" onSubmit={handleSubmit}>
-        <label htmlFor="email">Email</label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          required
-        />
-        <label htmlFor="display-name">Display name</label>
-        <input
-          id="display-name"
-          name="display-name"
-          autoComplete="nickname"
-          maxLength={DISPLAY_NAME_MAX_LENGTH}
-          value={displayName}
-          onChange={(event) => setDisplayName(event.target.value)}
-          required
-        />
-        <label htmlFor="date-of-birth">Date of birth</label>
-        <input
-          id="date-of-birth"
-          name="date-of-birth"
-          type="date"
-          autoComplete="bday"
-          aria-describedby="date-of-birth-hint"
-          value={dateOfBirth}
-          onChange={(event) => setDateOfBirth(event.target.value)}
-          required
-        />
-        <p id="date-of-birth-hint" className="hint">
-          You must be at least {ADULT_AGE}. We check this once and don’t store
-          the date.
+    <div className="flex flex-wrap md:min-h-[calc(100svh-4.75rem)]">
+      <div className="flex min-w-0 flex-[1_1_21rem] flex-col justify-center gap-9 bg-category-games px-gutter py-10">
+        <NameTag name={displayName} />
+        <p className="max-w-[34ch] text-lg">
+          Your display name is what other members see when you host or go to an
+          event.
         </p>
-        <label htmlFor="community">Home community</label>
-        <select
-          id="community"
-          name="community"
-          value={communityId}
-          onChange={(event) => setCommunityId(event.target.value)}
-          required
-        >
-          <option value="" disabled>
-            Choose a community
-          </option>
-          {communities.map((community) => (
-            <option key={community.id} value={community.id}>
-              {community.name}
-            </option>
-          ))}
-        </select>
-        <MethodPicker
-          legend="How should we verify your email?"
-          methods={['code', 'link']}
-          value={method}
-          onChange={setMethod}
-        />
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" disabled={submitting}>
-          {submitting ? 'Sending…' : 'Join'}
-        </button>
-      </form>
-      <p className="hint">
-        Already a member? <Link href="/sign-in">Sign in</Link>
-      </p>
-    </>
+      </div>
+      <div className="min-w-0 flex-[1.2_1_22rem] px-gutter py-12">
+        <div className="max-w-md">
+          {pending ? (
+            <CheckEmail pending={pending} onRestart={() => setPending(null)} />
+          ) : (
+            <>
+              <PageTitle>Join showup</PageTitle>
+              <p>Find, host and join events in your local community.</p>
+              <Form onSubmit={handleSubmit}>
+                <Field label="Display name" htmlFor="display-name">
+                  <Input
+                    id="display-name"
+                    name="display-name"
+                    autoComplete="nickname"
+                    maxLength={DISPLAY_NAME_MAX_LENGTH}
+                    value={displayName}
+                    onChange={(event) => setDisplayName(event.target.value)}
+                    required
+                  />
+                </Field>
+                <Field label="Email" htmlFor="email">
+                  <Input
+                    id="email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    required
+                  />
+                </Field>
+                <Field label="Date of birth" htmlFor="date-of-birth">
+                  <Input
+                    id="date-of-birth"
+                    name="date-of-birth"
+                    type="date"
+                    autoComplete="bday"
+                    aria-describedby="date-of-birth-hint"
+                    value={dateOfBirth}
+                    onChange={(event) => setDateOfBirth(event.target.value)}
+                    required
+                  />
+                  <Hint id="date-of-birth-hint">
+                    You must be at least {ADULT_AGE}. We check this once and
+                    don’t store the date.
+                  </Hint>
+                </Field>
+                <Field label="Home community" htmlFor="community">
+                  <Select
+                    id="community"
+                    name="community"
+                    value={communityId}
+                    onChange={(event) => setCommunityId(event.target.value)}
+                    required
+                  >
+                    <option value="" disabled>
+                      Choose a community
+                    </option>
+                    {communities.map((community) => (
+                      <option key={community.id} value={community.id}>
+                        {community.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <MethodPicker
+                  legend="How should we verify your email?"
+                  methods={['code', 'link']}
+                  value={method}
+                  onChange={setMethod}
+                />
+                {error && <ErrorText role="alert">{error}</ErrorText>}
+                <Button type="submit" disabled={submitting}>
+                  {submitting ? 'Sending…' : 'Join'}
+                </Button>
+              </Form>
+              <Hint>
+                Already a member? <Link href="/sign-in">Sign in</Link>
+              </Hint>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

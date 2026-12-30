@@ -1,10 +1,20 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 
 import type { Community } from '@repo/contracts/communities';
 
+import { Button } from '../../../../components/button';
+import {
+  ErrorText,
+  Field,
+  Form,
+  Hint,
+  Input,
+  SuccessText,
+} from '../../../../components/form';
+import { PageTitle } from '../../../../components/page-title';
 import { createCommunity, listCommunities } from '../../../../lib/admin-api';
 
 export default function CommunityManagement() {
@@ -67,137 +77,55 @@ export default function CommunityManagement() {
   }
 
   return (
-    <main style={styles.container}>
-      <h1 style={styles.heading}>Community Administration</h1>
+    <main className="mx-auto max-w-3xl px-gutter pt-8 pb-16">
+      <PageTitle>Community Administration</PageTitle>
 
-      <div style={styles.card}>
-        <h2 style={styles.cardHeading}>Add Community</h2>
-        {error && <p style={styles.error}>{error}</p>}
-        {success && <p style={styles.success}>{success}</p>}
-        <form onSubmit={handleCreate} style={styles.form}>
-          <label style={styles.label} htmlFor="community-name">
-            Community Name
-          </label>
-          <input
-            id="community-name"
-            name="community-name"
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Springfield"
-            required
-            style={styles.input}
-          />
-          <label style={styles.label} htmlFor="community-time-zone">
-            Time Zone (IANA)
-          </label>
-          <input
-            id="community-time-zone"
-            name="community-time-zone"
-            type="text"
-            value={timeZone}
-            onChange={(e) => setTimeZone(e.target.value)}
-            placeholder="e.g. America/Chicago"
-            required
-            style={styles.input}
-          />
-          <button type="submit" style={styles.button}>
-            Add Community
-          </button>
-        </form>
-      </div>
+      <section className="mt-8 border-2 border-ink p-5">
+        <h2 className="text-2xl font-extrabold font-stretch-condensed">
+          Add Community
+        </h2>
+        {error && <ErrorText role="alert">{error}</ErrorText>}
+        {success && <SuccessText role="status">{success}</SuccessText>}
+        <Form onSubmit={handleCreate}>
+          <Field label="Community Name" htmlFor="community-name">
+            <Input
+              id="community-name"
+              name="community-name"
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Springfield"
+              required
+            />
+          </Field>
+          <Field label="Time Zone (IANA)" htmlFor="community-time-zone">
+            <Input
+              id="community-time-zone"
+              name="community-time-zone"
+              type="text"
+              value={timeZone}
+              onChange={(e) => setTimeZone(e.target.value)}
+              placeholder="e.g. America/Chicago"
+              required
+            />
+          </Field>
+          <Button type="submit">Add Community</Button>
+        </Form>
+      </section>
 
-      <div style={styles.card}>
-        <h2 style={styles.cardHeading}>Supported Communities</h2>
-        <ul style={styles.list}>
+      <section className="mt-8 border-2 border-ink p-5">
+        <h2 className="text-2xl font-extrabold font-stretch-condensed">
+          Supported Communities
+        </h2>
+        <ul className="mt-3">
           {communities.map((c) => (
-            <li key={c.id} style={styles.listItem}>
+            <li key={c.id} className="border-b border-ink py-3 last:border-0">
               <strong>{c.name}</strong> - {c.timeZone}
             </li>
           ))}
-          {communities.length === 0 && (
-            <p style={styles.empty}>No communities yet.</p>
-          )}
+          {communities.length === 0 && <Hint>No communities yet.</Hint>}
         </ul>
-      </div>
+      </section>
     </main>
   );
 }
-
-const styles: Record<string, CSSProperties> = {
-  container: {
-    maxWidth: '720px',
-    margin: '2rem auto',
-    padding: '0 1rem',
-    fontFamily: 'system-ui, sans-serif',
-    color: '#f8fafc',
-  },
-  heading: {
-    fontSize: '1.75rem',
-    marginBottom: '1.5rem',
-  },
-  card: {
-    background: '#1e293b',
-    padding: '1.5rem',
-    borderRadius: '8px',
-    border: '1px solid #475569',
-    marginBottom: '1.5rem',
-  },
-  cardHeading: {
-    fontSize: '1.25rem',
-    marginTop: 0,
-    marginBottom: '1rem',
-  },
-  form: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.75rem',
-  },
-  label: {
-    fontSize: '0.875rem',
-    color: '#cbd5e1',
-    marginBottom: '0.25rem',
-    display: 'block',
-  },
-  input: {
-    padding: '0.5rem',
-    fontSize: '1rem',
-    background: '#0f172a',
-    border: '1px solid #475569',
-    color: '#f8fafc',
-    borderRadius: '4px',
-  },
-  button: {
-    padding: '0.6rem 1rem',
-    fontSize: '1rem',
-    background: '#67e8f9',
-    color: '#0f172a',
-    border: 'none',
-    borderRadius: '4px',
-    cursor: 'pointer',
-    fontWeight: '600',
-  },
-  error: {
-    color: '#f87171',
-    fontSize: '0.875rem',
-    margin: 0,
-  },
-  success: {
-    color: '#4ade80',
-    fontSize: '0.875rem',
-    margin: 0,
-  },
-  list: {
-    listStyle: 'none',
-    padding: 0,
-    margin: 0,
-  },
-  listItem: {
-    padding: '0.75rem 0',
-    borderBottom: '1px solid #334155',
-  },
-  empty: {
-    color: '#94a3b8',
-    fontStyle: 'italic',
-  },
-};
